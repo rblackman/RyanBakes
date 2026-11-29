@@ -33,11 +33,10 @@ export const resolve: NonNullable<PresentationPluginOptions["resolve"]> = {
 				}
 
 				const title = typeof doc?.title === "string" && doc.title.trim() ? doc.title : "Untitled recipe";
+				// Only the recipe's own page. The Recipes page shows just the recipes it features, so listing
+				// it here would be wrong for every other recipe.
 				return {
-					locations: [
-						{ title, href: `/recipe/${encodeURIComponent(slug)}` },
-						{ title: "Recipes", href: "/recipe" },
-					],
+					locations: [{ title, href: `/recipe/${encodeURIComponent(slug)}` }],
 				};
 			},
 		}),
