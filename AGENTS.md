@@ -12,7 +12,7 @@ correctly.
 ## Orientation
 
 - **What it is:** a personal recipe site. Sanity Studio (`apps/cms`) for content, Next.js App Router
-  (`apps/website`) for rendering, types generated into `packages/sanity-types`. pnpm monorepo, Node 22.
+  (`apps/website`) for rendering, types generated into `packages/sanity-types`. pnpm monorepo, Node 26.
 - **Read next, as needed:**
   - [`README.md`](./README.md): setup, commands, environment variables
   - [`ARCHITECTURE.md`](./ARCHITECTURE.md): folder layout, content flow, caching, routes
@@ -22,7 +22,7 @@ correctly.
 ## Commands
 
 ```bash
-corepack enable && pnpm install   # setup (Node 22)
+corepack enable && pnpm install   # setup (Node 26; `npm i -g corepack` first, Node 25+ dropped it)
 pnpm typegen                      # regenerate Sanity types; run after any schema change
 pnpm ci:verify                    # what CI's Verify job runs: typegen + biome check + tsc (both apps) + tests
 pnpm test                         # unit tests for website helpers (node:test through tsx)
@@ -177,7 +177,8 @@ Biome formats and lints everything (tabs, width 120). Do not add Prettier or ESL
 
 ### GitHub Actions
 
-- Use `actions/checkout@v5` and `actions/setup-node@v6`, Node `22`, pnpm through Corepack, and
+- Use `actions/checkout@v5` and `actions/setup-node@v6`, Node `26`, pnpm through Corepack (installed from npm, since Node 25+ no
+  longer bundles it), and
   `pnpm install --frozen-lockfile`. Reuse the `.github/actions/setup` composite action.
 - Keep Verify before Build and keep fork PRs safe (no secrets for forks).
 - Don't rename the Verify or Build jobs or add a path filter to `ci.yml`: the `main` ruleset requires
