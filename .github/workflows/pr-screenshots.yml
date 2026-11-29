@@ -1,0 +1,225 @@
+name: PR screenshots
+
+# Builds the website with this PR's code, serves it with `next start` on the runner, and captures
+# the home page, one recipe page, /tags and /about at desktop and phone widths with Playwright
+# (first screen and full page). The images go to the `pr-screenshots` branch and one PR comment
+# shows them; later pushes update that comment in place. Closing the PR removes its images.
+#
+# Like the Lighthouse workflow, it captures a local production build instead of the Vercel
+# preview, because previews sit behind Vercel Authentication. It uses the same Sanity data, so
+# the pages look the same.
+#
+# Security: the capture job runs this PR's code with a read-only token. Only the publish and
+# cleanup jobs can write, and they run no site code: just the small scripts in
+# .github/screenshots. Fork and Dependabot PRs are skipped (no secrets, read-only token).
+# Not a required check.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Captured when it exists, otherwise the first prebuilt recipe page.
+  PREFERRED_RECIPE: "/recipe/whipped-vanilla-honey-butter"
+  SCREENSHOTS_BRANCH: "pr-screenshots"
+  NODE_VERSION: "26"
+
+jobs:
+  capture:
+    name: Capture screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: >-
+      ${{ github.event.action != 'closed'
+      && github.event.pull_request.head.repo.fork == false
+      && github.event.pull_request.user.login != 'dependabot[bot]' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node + pnpm
+        uses: ./.github/actions/setup
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: apps/website/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/website/**/*.ts', 'apps/website/**/*.tsx', 'apps/website/**/*.css', 'apps/website/next.config.mjs') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Write website .env (CI)
+        uses: ./.github/actions/write-website-env
+        with:
+          next_public_base_url: ${{ vars.NEXT_PUBLIC_BASE_URL }}
+          next_public_sanity_dataset: ${{ vars.NEXT_PUBLIC_SANITY_DATASET }}
+          next_public_sanity_key: ${{ vars.NEXT_PUBLIC_SANITY_KEY }}
+          recipes_page_key: ${{ vars.RECIPES_PAGE_KEY }}
+          site_config_key: ${{ vars.SITE_CONFIG_KEY }}
+          tags_page_key: ${{ vars.TAGS_PAGE_KEY }}
+          sanity_revalidate_secret: ${{ secrets.SANITY_REVALIDATE_SECRET }}
+          next_public_sanity_studio_url: ${{ vars.NEXT_PUBLIC_SANITY_STUDIO_URL }}
+          sanity_viewer_token: ${{ secrets.SANITY_VIEWER_TOKEN }}
+
+      # The website's prebuild runs typegen and validates the env first.
+      - name: Build website
+        run: pnpm run build:website
+
+      - name: Pick a recipe page
+        id: recipe
+        run: |
+          set -euo pipefail
+          recipe="$(node -e '
+            const routes = Object.keys(require("./apps/website/.next/prerender-manifest.json").routes);
+            const recipes = routes.filter((route) => /^\/recipe\/[^/]+$/.test(route)).sort();
+            const preferred = process.env.PREFERRED_RECIPE;
+            console.log(recipes.includes(preferred) ? preferred : (recipes[0] ?? ""));
+          ')"
+          if [ -z "$recipe" ]; then
+            echo "::error::No prerendered /recipe/<slug> route in the build. Is a recipe published, and is the recipe page still static?"
+            exit 1
+          fi
+          echo "Recipe page: $recipe"
+          echo "path=$recipe" >> "$GITHUB_OUTPUT"
+
+      # Installed from a lockfile with no install scripts: playwright-core drives the Chrome
+      # that the runner already has, so no browser download is needed.
+      - name: Install Playwright
+        run: npm ci --prefix .github/screenshots --ignore-scripts --no-audit --no-fund
+
+      - name: Type check screenshot scripts
+        run: pnpm -w exec tsc -p .github/screenshots/tsconfig.json
+
+      - name: Start the website
+        run: |
+          set -euo pipefail
+          nohup pnpm --filter website start > "${RUNNER_TEMP}/next-start.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl --silent --fail --output /dev/null http://localhost:3000/; then
+              echo "Website is up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The website didn't answer on port 3000 within 60 seconds."
+          cat "${RUNNER_TEMP}/next-start.log"
+          exit 1
+
+      - name: Capture screenshots
+        env:
+          BASE_URL: http://localhost:3000
+          RECIPE_PATH: ${{ steps.recipe.outputs.path }}
+          OUT_DIR: ${{ runner.temp }}/screenshots
+        run: node .github/screenshots/capture.ts
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v5
+        with:
+          name: pr-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Post screenshots to the PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: capture
+
+    permissions:
+      contents: write # push the screenshots branch
+      pull-requests: write # create or update the PR comment
+
+    steps:
+      - name: Checkout the screenshot scripts
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/screenshots
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download screenshots
+        uses: actions/download-artifact@v6
+        with:
+          name: pr-screenshots
+          path: ${{ runner.temp }}/screenshots
+
+      - name: Update the screenshots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/screenshots/publish-branch.sh "$PR_NUMBER" "${RUNNER_TEMP}/screenshots" "$HEAD_SHA"
+
+      - name: Write the comment
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export IMAGE_PATH="pr-${PR_NUMBER}/${HEAD_SHA:0:7}"
+          node .github/screenshots/comment.ts "${RUNNER_TEMP}/screenshots" "${RUNNER_TEMP}/comment.md"
+
+      - name: Post or update the PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          marker='<!-- ryan-bakes:pr-screenshots -->'
+          existing="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id" \
+            | head -n 1)"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" \
+              -F "body=@${RUNNER_TEMP}/comment.md" > /dev/null
+            echo "Updated comment ${existing}."
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -F "body=@${RUNNER_TEMP}/comment.md" > /dev/null
+            echo "Posted a new comment."
+          fi
+
+  cleanup:
+    name: Remove screenshots of a closed PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      ${{ github.event.action == 'closed'
+      && github.event.pull_request.head.repo.fork == false
+      && github.event.pull_request.user.login != 'dependabot[bot]' }}
+
+    permissions:
+      contents: write # push the screenshots branch
+
+    steps:
+      - name: Checkout the screenshot scripts
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/screenshots
+          sparse-checkout-cone-mode: false
+
+      - name: Remove this PR's screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: .github/screenshots/publish-branch.sh "$PR_NUMBER"

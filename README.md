@@ -150,6 +150,9 @@ Anything that starts with `NEXT_PUBLIC_` ends up in the browser bundle, so never
   audits the home page, `/tags` and a recipe on mobile and desktop. Scores and failed audits are in
   the job summary, and the full reports are in the run's `lighthouse-reports` artifact. Not a
   required check yet.
+- **PR screenshots** (`.github/workflows/pr-screenshots.yml`) builds the site on every pull request,
+  captures the home page, a recipe, `/tags` and `/about` at desktop and phone widths, and posts them
+  in one PR comment that each push updates. See [docs/deployment.md](docs/deployment.md#pr-screenshots).
 - **CodeQL** scans JavaScript, TypeScript and the workflows on PRs, on pushes to `main` and weekly.
 - **Dependabot** opens weekly grouped npm and GitHub Actions updates; a workflow turns on auto-merge
   for patch and minor updates, and majors wait for review. See [docs/deployment.md](docs/deployment.md#github-actions).
