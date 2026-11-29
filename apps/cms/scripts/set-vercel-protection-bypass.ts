@@ -1,4 +1,3 @@
-import { createInterface } from "node:readline/promises";
 import { getCliClient } from "sanity/cli";
 
 /**
@@ -6,7 +5,7 @@ import { getCliClient } from "sanity/cli";
  * it, so the Studio can load Vercel preview deployments, which Vercel Authentication protects.
  *
  * Run it with `pnpm --filter cms preview:bypass` and paste the secret from the Vercel project's
- * Settings > Deployment Protection. Run it with `--remove` to delete the stored secret.
+ * Settings > Deployment Protection. `pnpm --filter cms preview:bypass:remove` deletes the stored secret.
  *
  * The id and type match `@sanity/preview-url-secret` (vercelProtectionBypassSchemaId and
  * vercelProtectionBypassSchemaType). The id contains a dot, so the document is private: only
@@ -15,24 +14,87 @@ import { getCliClient } from "sanity/cli";
 const documentId = "sanity-preview-url-secret.vercel-protection-bypass";
 const documentType = "sanity.vercelProtectionBypass";
 
-const client = getCliClient({ apiVersion: "2025-02-19" });
+async function main() {
+	const client = getCliClient({ apiVersion: "2025-02-19" });
 
-if (process.argv.includes("--remove")) {
-	await client.delete(documentId);
-	console.log("Removed the Vercel bypass secret. Presentation can no longer open Vercel previews.");
-	process.exit(0);
+	if (process.argv.includes("--remove")) {
+		await client.delete(documentId);
+		console.log("Removed the Vercel bypass secret. Presentation can no longer open Vercel previews.");
+		return;
+	}
+
+	const secret = (await readSecret("Vercel Protection Bypass for Automation secret: ")).trim();
+
+	if (!/^\S{16,}$/.test(secret)) {
+		console.error(
+			"That doesn't look like a Vercel bypass secret (no spaces, at least 16 characters). Nothing was saved.",
+		);
+		process.exitCode = 1;
+		return;
+	}
+
+	await client.createOrReplace({ _id: documentId, _type: documentType, secret });
+	console.log("Saved. Reload the Studio, then paste a Vercel preview URL into the Presentation address bar.");
 }
 
-const prompt = createInterface({ input: process.stdin, output: process.stdout });
-const secret = (await prompt.question("Vercel Protection Bypass for Automation secret: ")).trim();
-prompt.close();
+/**
+ * Reads a line without echoing it, so the secret stays out of terminal scrollback and recordings.
+ * Piped input (not a terminal) is read whole.
+ */
+function readSecret(question: string): Promise<string> {
+	const { stdin, stdout } = process;
 
-if (!/^\S{16,}$/.test(secret)) {
-	console.error(
-		"That doesn't look like a Vercel bypass secret (no spaces, at least 16 characters). Nothing was saved.",
-	);
-	process.exit(1);
+	if (!stdin.isTTY) {
+		return new Promise((resolve, reject) => {
+			let input = "";
+			stdin.setEncoding("utf8");
+			stdin.on("data", (chunk: string) => {
+				input += chunk;
+			});
+			stdin.on("end", () => resolve(input.split(/\r?\n/)[0] ?? ""));
+			stdin.on("error", reject);
+		});
+	}
+
+	return new Promise((resolve) => {
+		let input = "";
+		stdout.write(question);
+		stdin.setRawMode(true);
+		stdin.setEncoding("utf8");
+		stdin.resume();
+
+		const finish = () => {
+			stdin.setRawMode(false);
+			stdin.pause();
+			stdin.off("data", onData);
+			stdout.write("\n");
+		};
+
+		const onData = (chunk: string) => {
+			for (const char of chunk) {
+				if (char === "\r" || char === "\n") {
+					finish();
+					resolve(input);
+					return;
+				}
+				if (char === "\u0003") {
+					// Ctrl+C: put the terminal back before leaving.
+					finish();
+					process.exit(130);
+				}
+				if (char === "\u007f" || char === "\b") {
+					input = input.slice(0, -1);
+				} else if (char >= " ") {
+					input += char;
+				}
+			}
+		};
+
+		stdin.on("data", onData);
+	});
 }
 
-await client.createOrReplace({ _id: documentId, _type: documentType, secret });
-console.log("Saved. Reload the Studio, then paste a Vercel preview URL into the Presentation address bar.");
+main().catch((error: unknown) => {
+	console.error(error);
+	process.exitCode = 1;
+});

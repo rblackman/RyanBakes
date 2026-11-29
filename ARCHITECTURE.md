@@ -192,7 +192,8 @@ previews work:
 - **Vercel Authentication.** Previews need a Vercel sign-in, which a Studio iframe can't do. Presentation
   reads a Vercel "Protection Bypass for Automation" secret from a private document and adds it to the
   preview URL, so Vercel sets a bypass cookie. Store the secret with `pnpm --filter cms preview:bypass`
-  (`apps/cms/scripts/set-vercel-protection-bypass.ts`; `-- --remove` deletes it).
+  (`apps/cms/scripts/set-vercel-protection-bypass.ts`, which doesn't echo the secret;
+  `preview:bypass:remove` deletes it).
 - **CORS.** `<SanityLive />` in the browser calls the Sanity API from the site's origin, so that origin
   must be in the project's CORS origins. The browser sends the viewer token as a header, not a cookie,
   so a broad entry such as `https://*.vercel.app` must not allow credentials.
