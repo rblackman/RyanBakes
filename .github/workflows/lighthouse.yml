@@ -7,6 +7,10 @@ name: Lighthouse
 #
 # It audits a local production build instead of the Vercel preview because
 # previews sit behind Vercel Authentication. Budgets live in lighthouserc.json.
+# lighthouserc.json also blocks Sanity's live-content stream (SanityLive keeps it
+# open for as long as the page is open), so Lighthouse doesn't wait on it until
+# its load timeout. It only opens when the page's origin is in Sanity's CORS
+# list, which http://localhost:3000 now is.
 # Not a required check yet.
 
 on:

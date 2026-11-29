@@ -24,6 +24,7 @@ Core principle:
 │   │   ├── structure.ts        desk layout (Recipes, Pages, Settings)
 │   │   ├── singletons.ts       the one-of-a-kind documents and their fixed IDs
 │   │   ├── presentation/       which pages show which documents, for the Presentation tool
+│   │   ├── scripts/            one-off Studio tasks (the Vercel preview bypass secret)
 │   │   ├── sanity.config.ts    plugins: structure, vision, presentation, dashboard; singleton rules
 │   │   └── sanity.cli.ts       project ID, dataset, TypeGen config
 │   └── website/                Next.js App Router site
@@ -183,9 +184,19 @@ renders it within seconds.
 where a document appears (`locations`: the "Used on" banner in the document form). Keep it in step
 with the routes above.
 
-The Studio opens `https://ryan-bakes.com` (`http://localhost:3000` under `sanity dev`) and also allows
-an optional Vercel preview host (`SANITY_STUDIO_VERCEL_PREVIEW_URL`). Live updates from the browser
-need the site's origin in the Sanity project's CORS origins, with credentials.
+The Studio opens `https://ryan-bakes.com` (`http://localhost:3000` under `sanity dev`). It also allows
+every Vercel preview of the project (`https://ryan-bakes-*-ryan-blackmans-projects.vercel.app`): paste
+a preview URL into the Presentation address bar to edit against that branch's code. Two things make
+previews work:
+
+- **Vercel Authentication.** Previews need a Vercel sign-in, which a Studio iframe can't do. Presentation
+  reads a Vercel "Protection Bypass for Automation" secret from a private document and adds it to the
+  preview URL, so Vercel sets a bypass cookie. Store the secret with `pnpm --filter cms preview:bypass`
+  (`apps/cms/scripts/set-vercel-protection-bypass.ts`, which doesn't echo the secret;
+  `preview:bypass:remove` deletes it).
+- **CORS.** `<SanityLive />` in the browser calls the Sanity API from the site's origin, so that origin
+  must be in the project's CORS origins. The browser sends the viewer token as a header, not a cookie,
+  so a broad entry such as `https://*.vercel.app` must not allow credentials.
 
 **Stega and logic.** In draft mode, strings from Sanity are not equal to their plain values. Clean
 them with `stegaClean` before comparing them, building URLs or keys from them, or putting them in

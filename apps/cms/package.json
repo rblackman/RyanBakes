@@ -12,7 +12,9 @@
 		"deploy": "sanity deploy",
 		"schema:extract": "sanity schema extract --path ./schema.json --force",
 		"typecheck": "pnpm -w exec tsc -p apps/cms/tsconfig.json --noEmit",
-		"typegen": "pnpm run schema:extract && sanity typegen generate"
+		"typegen": "pnpm run schema:extract && sanity typegen generate",
+		"preview:bypass": "sanity exec scripts/set-vercel-protection-bypass.ts --with-user-token",
+		"preview:bypass:remove": "sanity exec scripts/set-vercel-protection-bypass.ts --with-user-token -- --remove"
 	},
 	"dependencies": {
 		"@sanity/dashboard": "^6.0.23",
