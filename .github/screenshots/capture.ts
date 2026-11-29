@@ -13,7 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { type BrowserContextOptions, chromium, type LaunchOptions, type Page } from "playwright-core";
-import { type Manifest, manifestFileName, type Shot, type ViewportSlug } from "./manifest.ts";
+import { type Manifest, type Missing, manifestFileName, type Shot, type ViewportSlug } from "./manifest.ts";
 
 interface PageSpec {
 	readonly page: string;
@@ -107,6 +107,7 @@ async function main(): Promise<void> {
 	await mkdir(outDir, { recursive: true });
 	const browser = await chromium.launch(launchOptions);
 	const shots: Shot[] = [];
+	const missing: Missing[] = [];
 
 	try {
 		for (const viewport of viewports) {
@@ -118,8 +119,19 @@ async function main(): Promise<void> {
 					console.log(`${viewport.label}: ${url}`);
 
 					const response = await page.goto(url, { waitUntil: "load", timeout: navigationTimeoutMs });
-					if (response === null || !response.ok()) {
-						throw new Error(`${url} answered ${response === null ? "nothing" : response.status()}.`);
+					if (response === null) {
+						throw new Error(`${url} answered nothing.`);
+					}
+					// A page whose Sanity document isn't published yet answers 404. Note it in the comment
+					// instead of failing the run; any other error status still fails.
+					if (response.status() === 404) {
+						console.warn(`  ${url} answered 404, so it is listed as missing.`);
+						missing.push({ ...spec, viewport: viewport.slug, status: 404 });
+						await page.close();
+						continue;
+					}
+					if (!response.ok()) {
+						throw new Error(`${url} answered ${response.status()}.`);
 					}
 					await settle(page);
 
@@ -146,6 +158,7 @@ async function main(): Promise<void> {
 			phone: { label: phone.label, width: phone.context.viewport.width },
 		},
 		shots,
+		missing,
 	};
 	await writeFile(join(outDir, manifestFileName), `${JSON.stringify(manifest, null, "\t")}\n`);
 	console.log(`Saved ${shots.length * 2} screenshots to ${outDir}`);

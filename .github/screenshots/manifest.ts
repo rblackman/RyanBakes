@@ -16,9 +16,19 @@ export interface Shot {
 	readonly full: string;
 }
 
+/** A page that answered 404, e.g. a page whose Sanity document isn't published yet. */
+export interface Missing {
+	readonly page: string;
+	readonly pageLabel: string;
+	readonly path: string;
+	readonly viewport: ViewportSlug;
+	readonly status: number;
+}
+
 export interface Manifest {
 	readonly viewports: Readonly<Record<ViewportSlug, { readonly label: string; readonly width: number }>>;
 	readonly shots: readonly Shot[];
+	readonly missing: readonly Missing[];
 }
 
 export const manifestFileName = "manifest.json";

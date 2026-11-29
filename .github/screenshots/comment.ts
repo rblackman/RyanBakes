@@ -12,7 +12,15 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type Manifest, manifestFileName, type Shot, safeFileName, safeId, type ViewportSlug } from "./manifest.ts";
+import {
+	type Manifest,
+	type Missing,
+	manifestFileName,
+	type Shot,
+	safeFileName,
+	safeId,
+	type ViewportSlug,
+} from "./manifest.ts";
 
 const commentMarker = "<!-- ryan-bakes:pr-screenshots -->";
 
@@ -30,12 +38,15 @@ function escapeHtml(text: string): string {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function checkShot(shot: Shot): void {
-	if (!safeId.test(shot.page) || !safeFileName.test(shot.fold) || !safeFileName.test(shot.full)) {
-		throw new Error(`Unexpected file names in the manifest for "${shot.page}".`);
+function checkEntry(entry: Shot | Missing): void {
+	if (!safeId.test(entry.page)) {
+		throw new Error(`Unexpected page id in the manifest: "${entry.page}".`);
 	}
-	if (!/^\/[a-z0-9/-]*$/.test(shot.path)) {
-		throw new Error(`Unexpected path in the manifest: "${shot.path}".`);
+	if ("fold" in entry && (!safeFileName.test(entry.fold) || !safeFileName.test(entry.full))) {
+		throw new Error(`Unexpected file names in the manifest for "${entry.page}".`);
+	}
+	if (!/^\/[a-z0-9/-]*$/.test(entry.path)) {
+		throw new Error(`Unexpected path in the manifest: "${entry.path}".`);
 	}
 }
 
@@ -54,31 +65,45 @@ async function main(): Promise<void> {
 	const manifest = JSON.parse(await readFile(join(inputDir, manifestFileName), "utf8")) as Manifest;
 	const imageBase = `https://raw.githubusercontent.com/${repository}/${branch}/${imagePath}`;
 
-	const pages = new Map<string, Map<ViewportSlug, Shot>>();
-	for (const shot of manifest.shots) {
-		checkShot(shot);
-		const byViewport = pages.get(shot.page) ?? new Map<ViewportSlug, Shot>();
-		byViewport.set(shot.viewport, shot);
-		pages.set(shot.page, byViewport);
+	interface Row {
+		readonly pageLabel: string;
+		readonly path: string;
+		readonly cells: Map<ViewportSlug, string>;
+	}
+
+	// Captured pages come first, in the order capture.ts visited them, then any that answered 404.
+	const rows = new Map<string, Row>();
+	function rowFor(entry: Shot | Missing): Row {
+		checkEntry(entry);
+		const existing = rows.get(entry.page);
+		if (existing !== undefined) {
+			return existing;
+		}
+		const row: Row = { pageLabel: entry.pageLabel, path: entry.path, cells: new Map() };
+		rows.set(entry.page, row);
+		return row;
+	}
+
+	const entries: readonly (Shot | Missing)[] = [...manifest.shots, ...(manifest.missing ?? [])];
+	for (const entry of entries) {
+		const row = rowFor(entry);
+		if ("fold" in entry) {
+			const viewportLabel = manifest.viewports[entry.viewport].label.toLowerCase();
+			const alt = escapeHtml(`${entry.pageLabel} page, ${viewportLabel}, first screen`);
+			row.cells.set(
+				entry.viewport,
+				`<a href="${imageBase}/${entry.full}"><img src="${imageBase}/${entry.fold}" width="${thumbnailWidth[entry.viewport]}" alt="${alt}"></a>`,
+			);
+		} else {
+			row.cells.set(entry.viewport, `Answered ${entry.status}, so not captured (is it published?)`);
+		}
 	}
 
 	const order: readonly ViewportSlug[] = ["desktop", "phone"];
 	const header = order.map((slug) => `${manifest.viewports[slug].label} (${manifest.viewports[slug].width} px)`);
-
-	const rows = [...pages.values()].map((byViewport) => {
-		const first = byViewport.values().next().value;
-		if (first === undefined) {
-			return "";
-		}
-		const cells = order.map((slug) => {
-			const shot = byViewport.get(slug);
-			if (shot === undefined) {
-				return "Not captured";
-			}
-			const alt = escapeHtml(`${shot.pageLabel} page, ${manifest.viewports[slug].label.toLowerCase()}, first screen`);
-			return `<a href="${imageBase}/${shot.full}"><img src="${imageBase}/${shot.fold}" width="${thumbnailWidth[slug]}" alt="${alt}"></a>`;
-		});
-		return `| **${escapeHtml(first.pageLabel)}**<br>\`${first.path}\` | ${cells.join(" | ")} |`;
+	const tableRows = [...rows.values()].map((row) => {
+		const cells = order.map((slug) => row.cells.get(slug) ?? "Not captured");
+		return `| **${escapeHtml(row.pageLabel)}**<br>\`${row.path}\` | ${cells.join(" | ")} |`;
 	});
 
 	const body = [
@@ -89,7 +114,7 @@ async function main(): Promise<void> {
 		"",
 		`| Page | ${header.join(" | ")} |`,
 		"| --- | --- | --- |",
-		...rows.filter((row) => row !== ""),
+		...tableRows,
 		"",
 		`<sub>Updated on every push by [this workflow run](${runUrl}). The images live on the \`${branch}\` branch and are removed when this pull request closes.</sub>`,
 		"",
