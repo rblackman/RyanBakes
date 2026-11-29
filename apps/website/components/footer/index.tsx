@@ -1,4 +1,5 @@
 import MainNavItem from "@components/menu/main-nav-item";
+import navItemHref from "@helpers/nav-item-href";
 import getAboutPage from "@queries/live/getAboutPage";
 import getNavItems from "@queries/live/getNavItems";
 import getSiteConfig from "@queries/live/getSiteConfig";
@@ -16,7 +17,8 @@ export default async function Footer() {
 	const [{ title }, navItems, about] = await Promise.all([getSiteConfig(), getNavItems(), getAboutPage()]);
 	const siteName = title && stegaClean(title).trim() ? title : defaultSiteTitle;
 	const aboutName = about?.title && stegaClean(about.title).trim() ? about.title : "About";
-	const showAbout = about !== null && !navItems.some(({ pageInfo }) => pageInfo?.type === "aboutPage");
+	// Any menu item that already reaches /about counts, including an older general page with the slug "about".
+	const showAbout = about !== null && !navItems.some(({ pageInfo }) => stegaClean(navItemHref(pageInfo)) === "/about");
 
 	return (
 		<div className={styles.footerWrap}>
