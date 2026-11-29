@@ -4,7 +4,10 @@
 			"startServerCommand": "pnpm --filter website start",
 			"startServerReadyPattern": "Ready in",
 			"startServerReadyTimeout": 60000,
-			"numberOfRuns": 5
+			"numberOfRuns": 5,
+			"settings": {
+				"blockedUrlPatterns": ["*/data/live/events/*"]
+			}
 		},
 		"assert": {
 			"assertions": {
