@@ -1,5 +1,6 @@
 import Fraction from "@components/ui/fraction";
 import type { Unit, UnitReference } from "@ryan-bakes/sanity-types";
+import { stegaClean } from "next-sanity";
 
 type UnitDisplayProps = Readonly<{
 	name: string;
@@ -27,7 +28,8 @@ function AmountDisplay({ amount, display, noCount }: AmountProps) {
 		return null;
 	}
 
-	return display === "Fraction" ? <Fraction val={amount} /> : <span>{amount}</span>;
+	// Clean before comparing: in draft mode the value carries invisible stega characters.
+	return stegaClean(display) === "Fraction" ? <Fraction val={amount} /> : <span>{amount}</span>;
 }
 
 type Props = Readonly<{

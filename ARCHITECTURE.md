@@ -23,6 +23,7 @@ Core principle:
 │   │   ├── helpers/            validation rules and Portable Text helpers
 │   │   ├── structure.ts        desk layout (Recipes, Pages, Settings)
 │   │   ├── singletons.ts       the one-of-a-kind documents and their fixed IDs
+│   │   ├── presentation/       which pages show which documents, for the Presentation tool
 │   │   ├── sanity.config.ts    plugins: structure, vision, presentation, dashboard; singleton rules
 │   │   └── sanity.cli.ts       project ID, dataset, TypeGen config
 │   └── website/                Next.js App Router site
@@ -160,11 +161,36 @@ tags that this map already revalidates, or extend the map in the same change.
 
 ## Draft mode and visual editing
 
-The Studio's Presentation tool loads the website in an iframe and calls `/api/draft-mode/enable`,
-which uses `SANITY_VIEWER_TOKEN` to read drafts. While draft mode is on, the layout renders
-`<VisualEditing />` (click-to-edit overlays) and a button to leave draft mode, and the Vercel
-toolbar is shown. The Studio allows `http://localhost:3000`, `https://ryan-bakes.com` and an optional
-Vercel preview host (`SANITY_STUDIO_VERCEL_PREVIEW_URL`).
+Open **Presentation** in the Studio to edit with the site beside you. It loads the website in an
+iframe and calls `/api/draft-mode/enable` on whichever origin it shows, which checks the
+Presentation secret and uses `SANITY_VIEWER_TOKEN` to read drafts. While draft mode is on:
+
+- `sanityFetch` reads the perspective Presentation picked (drafts by default) and turns on stega, so
+  rendered text carries invisible markers that map it back to its field. `<VisualEditing />` draws
+  the click-to-edit overlays from them.
+- `<SanityLive />` subscribes with the viewer token, and `shared/lib/live-action.ts` refreshes the
+  page as drafts change, so edits show while you type. Pages render on demand in draft mode, so a
+  recipe that was never published still previews.
+- Outside Presentation, a button to leave draft mode shows, and the Vercel toolbar is shown.
+
+Without the draft-mode cookie, pages read published content only, with no stega, overlays or viewer
+token. `<SanityLive />` still runs for every visitor, but only to keep published pages fresh:
+`live-action.ts` expires the cache tags of a published change (`updateTag`), so the next request
+renders it within seconds.
+
+`apps/cms/presentation/resolve.ts` tells Presentation which document a route shows
+(`mainDocuments`: a recipe by slug, the Recipes, Tags and About singletons, the homepage `page`) and
+where a document appears (`locations`: the "Used on" banner in the document form). Keep it in step
+with the routes above.
+
+The Studio opens `https://ryan-bakes.com` (`http://localhost:3000` under `sanity dev`) and also allows
+an optional Vercel preview host (`SANITY_STUDIO_VERCEL_PREVIEW_URL`). Live updates from the browser
+need the site's origin in the Sanity project's CORS origins, with credentials.
+
+**Stega and logic.** In draft mode, strings from Sanity are not equal to their plain values. Clean
+them with `stegaClean` before comparing them, building URLs or keys from them, or putting them in
+`<head>` or JSON-LD (`helpers/tag-href.ts`, the unit `display` check and the recipe JSON-LD do).
+Render text uncleaned so the overlays keep working.
 
 ---
 

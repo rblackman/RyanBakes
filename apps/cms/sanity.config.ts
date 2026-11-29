@@ -4,6 +4,7 @@ import { defineConfig } from "sanity";
 import { presentationTool } from "sanity/presentation";
 import { structureTool } from "sanity/structure";
 
+import { resolve } from "./presentation/resolve";
 import { schemaTypes } from "./schemas";
 import { singletonTypes } from "./singletons";
 import { deskStructure } from "./structure";
@@ -29,11 +30,12 @@ export default defineConfig({
 		structureTool({ structure: deskStructure }),
 		visionTool(),
 		presentationTool({
+			resolve,
 			previewUrl: {
 				initial: previewOrigin,
 				previewMode: {
-					enable: `${previewOrigin}/api/draft-mode/enable`,
-					disable: `${previewOrigin}/api/draft-mode/disable`,
+					// Relative, so draft mode turns on for whichever allowed origin the preview shows.
+					enable: "/api/draft-mode/enable",
 				},
 			},
 			allowOrigins: ["http://localhost:3000", "https://ryan-bakes.com", vercelPreviewOrigin].filter(

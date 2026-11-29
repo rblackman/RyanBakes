@@ -1,3 +1,4 @@
+import tagHref from "@helpers/tag-href";
 import Link from "next/link";
 import { BiPurchaseTagAlt } from "react-icons/bi";
 import styles from "./tag.module.css";
@@ -7,11 +8,9 @@ type Props = Readonly<{
 }>;
 
 export default function Tag({ tag }: Props) {
-	const encodedTag = encodeURIComponent(tag);
-
 	return (
 		<li key={tag} className={styles.tagListItem}>
-			<Link className={styles.tagLink} href={`/tags/${encodedTag}`}>
+			<Link className={styles.tagLink} href={tagHref(tag)}>
 				<BiPurchaseTagAlt aria-hidden="true" className={styles.tagLink_Svg} />
 				<span className={styles.tagLink_Tag}> {tag}</span>
 			</Link>
