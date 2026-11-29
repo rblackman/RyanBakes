@@ -173,7 +173,10 @@ Presentation secret and uses `SANITY_VIEWER_TOKEN` to read drafts. While draft m
   recipe that was never published still previews.
 - Outside Presentation, a button to leave draft mode shows, and the Vercel toolbar is shown.
 
-Published pages stay static: none of this runs unless the draft-mode cookie is set.
+Without the draft-mode cookie, pages read published content only, with no stega, overlays or viewer
+token. `<SanityLive />` still runs for every visitor, but only to keep published pages fresh:
+`live-action.ts` expires the cache tags of a published change (`updateTag`), so the next request
+renders it within seconds.
 
 `apps/cms/presentation/resolve.ts` tells Presentation which document a route shows
 (`mainDocuments`: a recipe by slug, the Recipes, Tags and About singletons, the homepage `page`) and
