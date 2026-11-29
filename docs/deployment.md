@@ -55,6 +55,7 @@ deployment.
 | `pr-title.yml`               | PRs (opened, edited, updated)         | Runs commitlint on the PR title (`.github/commitlint-pr-title.config.mjs`: repo rules, no default ignores), because squash merges use it as the commit message. Skips bot PRs. |
 | `codeql.yml`                 | PRs, pushes to `main`, weekly, manual | CodeQL (`security-extended`) for JavaScript/TypeScript and for the workflows themselves |
 | `lighthouse.yml`             | PRs (not forks), manual               | Builds the website, serves it with `next start` and runs Lighthouse CI five times each on `/`, `/tags` and a recipe page, mobile then desktop. Budgets in `lighthouserc.json`. Not required yet; see [Lighthouse](#lighthouse). |
+| `pr-screenshots.yml`         | PRs (not forks or Dependabot)         | Builds the website, serves it with `next start` and captures `/`, a recipe page, `/tags` and `/about` at desktop and phone widths, then posts them in one PR comment that later pushes update. Not required; see [PR screenshots](#pr-screenshots). |
 | `dependabot-autoapprove.yml` | Dependabot PRs                        | Turns on squash auto-merge for single-commit patch and minor updates; the rest wait for a person |
 | `deploy-cms.yml`             | Pushes to `main` that touch the Studio, manual | Builds and deploys the Studio and its schema |
 
@@ -86,6 +87,26 @@ Local composite actions:
 - `.github/actions/write-website-env` writes `apps/website/.env` from repository variables and
   secrets for the Build job. Dependabot PRs read **Dependabot** secrets, so
   `SANITY_REVALIDATE_SECRET` and `SANITY_VIEWER_TOKEN` must be set there too for their Build job.
+
+### PR screenshots
+
+- **Where to look:** a comment on the pull request from `github-actions[bot]`, headed "Page
+  screenshots". It shows the first screen of the home page, a recipe page, `/tags` and `/about` at
+  desktop (1280 px) and phone (390 px, 2x) widths; select a picture for the full page. Each push
+  replaces the pictures in the same comment.
+- **What it captures:** a local production build of the PR, not the Vercel preview, for the same
+  reason as Lighthouse: previews sit behind Vercel Authentication. It picks the recipe the same way
+  as Lighthouse (`PREFERRED_RECIPE`, else the first prerendered recipe).
+- **Where the images live:** the `pr-screenshots` branch, one `pr-<number>/<short sha>/` folder per
+  open PR, linked from `raw.githubusercontent.com` (the repository is public). The workflow rewrites
+  that branch as a single commit on every run, so it doesn't grow, and removes a PR's folder when
+  the PR closes. Don't commit to it by hand or protect it with a ruleset.
+- **Permissions:** the capture job runs the PR's code with a read-only token. Only the publish and
+  cleanup jobs can write (`contents` to push the branch, `pull-requests` for the comment), and they
+  run only the scripts in `.github/screenshots`, never the site.
+- **Pinned tools:** `playwright-core` is pinned with a lockfile in `.github/screenshots/` and drives
+  the Chrome already on the runner, so there is no browser download. The scripts are TypeScript run
+  by Node 26 directly; the job type checks them first.
 
 ### Repository variables and secrets
 

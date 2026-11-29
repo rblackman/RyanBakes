@@ -1,0 +1,9 @@
+{
+	"name": "ryan-bakes-pr-screenshots",
+	"private": true,
+	"type": "module",
+	"description": "Pins Playwright for .github/workflows/pr-screenshots.yml. Install with npm ci --ignore-scripts; it drives the Chrome already on the runner.",
+	"devDependencies": {
+		"playwright-core": "1.65.1"
+	}
+}
