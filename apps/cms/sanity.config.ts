@@ -16,9 +16,10 @@ const dataset = process.env.SANITY_STUDIO_DATASET ?? "production";
 
 const previewOrigin = process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://ryan-bakes.com";
 
-const vercelPreviewOrigin = process.env.SANITY_STUDIO_VERCEL_PREVIEW_URL
-	? `https://${process.env.SANITY_STUDIO_VERCEL_PREVIEW_URL}`
-	: null;
+// Every Vercel preview of this project, branch aliases and per-commit URLs alike. Paste one into the
+// Presentation address bar to edit against that preview. Vercel Authentication protects previews, so
+// Presentation needs the bypass secret (`pnpm --filter cms preview:bypass`, see ARCHITECTURE.md).
+const vercelPreviewOrigins = "https://ryan-bakes-*-ryan-blackmans-projects.vercel.app";
 
 export default defineConfig({
 	name: "default",
@@ -38,9 +39,7 @@ export default defineConfig({
 					enable: "/api/draft-mode/enable",
 				},
 			},
-			allowOrigins: ["http://localhost:3000", "https://ryan-bakes.com", vercelPreviewOrigin].filter(
-				Boolean,
-			) as string[],
+			allowOrigins: ["http://localhost:3000", "https://ryan-bakes.com", vercelPreviewOrigins],
 		}),
 		dashboardTool({
 			widgets: [projectInfoWidget(), projectUsersWidget()],

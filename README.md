@@ -50,10 +50,8 @@ cp apps/website/.env.example apps/website/.env
 Fill in the values. Every variable is required: the dev server and the build both stop until
 `apps/website/.env` passes validation. See [Environment variables](#environment-variables).
 
-The Studio needs no `.env` for local work. It reads two optional variables:
-
-- `SANITY_STUDIO_DATASET`: dataset to edit (defaults to `production`)
-- `SANITY_STUDIO_VERCEL_PREVIEW_URL`: a Vercel preview host to allow in the Presentation tool
+The Studio needs no `.env` for local work. It reads one optional variable,
+`SANITY_STUDIO_DATASET`: the dataset to edit (defaults to `production`).
 
 ### Generate types
 
