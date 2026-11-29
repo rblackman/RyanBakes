@@ -4,12 +4,12 @@
 	"features": {
 		"ghcr.io/devcontainers/features/node:1": {
 			"version": "26",
-			"pnpm": "true"
+			"pnpmVersion": "none"
 		},
 		"ghcr.io/devcontainers/features/github-cli:1": {}
 	},
 	"mounts": ["source=ryan-bakes-pnpm-store,target=/home/node/.pnpm-store,type=volume"],
-	"postCreateCommand": "npm install --global corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile",
+	"onCreateCommand": "npm uninstall --global yarn pnpm && npm install --global corepack@0.36.0 && corepack enable",
 	"updateContentCommand": "pnpm install --frozen-lockfile",
 	"remoteUser": "vscode",
 	"containerEnv": {
