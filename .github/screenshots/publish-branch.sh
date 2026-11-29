@@ -83,6 +83,22 @@ for attempt in 1 2 3 4 5; do
 Written by `.github/workflows/pr-screenshots.yml`: one folder per open pull request, holding the
 screenshots its PR comment shows. The workflow rewrites this branch as a single commit on every
 run and removes a PR's folder when the PR closes. Don't commit here by hand.
+
+`apps/website/vercel.json` turns off Vercel's Git deployments for this branch. Without it, every
+push here starts a Vercel build that fails because the project's root directory doesn't exist.
+EOF
+
+	# Vercel builds every pushed branch and reads vercel.json from the project's root directory
+	# (apps/website) in the pushed commit. Write one that turns Git deployments off, so pushes here
+	# stop creating failed "Root Directory does not exist" deployments.
+	mkdir -p "${work}/apps/website"
+	cat > "${work}/apps/website/vercel.json" <<'EOF'
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"git": {
+		"deploymentEnabled": false
+	}
+}
 EOF
 
 	git -C "$work" add -A

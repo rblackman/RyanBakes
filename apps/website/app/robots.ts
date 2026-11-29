@@ -13,6 +13,5 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
 	return {
 		rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/studio"] }],
 		sitemap: new URL("/sitemap.xml", baseUrl).toString(),
-		host: baseUrl,
 	};
 }
