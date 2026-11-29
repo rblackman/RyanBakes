@@ -74,9 +74,10 @@ export default async function Page({ params }: Readonly<Props>) {
 	const commentary = recipe.commentary ?? [];
 
 	const url = new URL(`/recipe/${slug}`, site.baseUrl).toString();
+	// Structured data compares field values (units set to Fraction), so it gets stega-free copies.
 	const recipeJsonLd = buildRecipeJsonLd({
-		recipe,
-		units,
+		recipe: stegaClean(recipe),
+		units: stegaClean(units),
 		url,
 		author: { "@type": "Person", name: site.authorName, url: site.baseUrl },
 		imageUrl: socialImageUrl,

@@ -80,6 +80,9 @@ Schema extract, then TypeGen, then website build. Any new script or workflow mus
 - New cache tags must be revalidated by `app/api/revalidate/route.ts`; extend its map in the same
   change if needed.
 - Data fetching happens in server components only. Server modules import `"server-only"`.
+- In draft mode, `sanityFetch` stega-encodes strings for visual editing. Use `stegaClean` before
+  comparing a Sanity string, building a URL or key from it, or putting it in metadata or JSON-LD.
+  Render text uncleaned. See "Draft mode and visual editing" in `ARCHITECTURE.md`.
 
 ### Portable Text and images
 

@@ -1,5 +1,6 @@
 import throwError from "@helpers/throw-error";
 import type { Ingredient } from "@ryan-bakes/sanity-types";
+import { stegaClean } from "next-sanity";
 import BakersPercentageTable from "./baker-percentage-table";
 
 type Props = Readonly<{
@@ -31,7 +32,8 @@ export default function BakersPercentage({ ingredients }: Props) {
 				isFlour: isFlour ?? false,
 				countsTowardHydration: countsTowardHydration ?? false,
 				hydrationFactor: effectiveHydrationFactor,
-				key: `${name}|${isFlour ? "1" : "0"}|${countsTowardHydration ? "1" : "0"}|${effectiveHydrationFactor}`,
+				// Merge on the clean name: in draft mode each ingredient's name carries its own stega characters.
+				key: `${stegaClean(name)}|${isFlour ? "1" : "0"}|${countsTowardHydration ? "1" : "0"}|${effectiveHydrationFactor}`,
 			};
 		});
 	const mergedBakerPercentages: BakerPercentageEntry[] = Object.values(
