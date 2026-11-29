@@ -10,7 +10,26 @@ import "server-only";
  */
 export const aboutPageId = "aboutPage";
 
-const aboutPageQuery = groq`*[_type == "aboutPage" && _id == $aboutPageId][0]{...}`;
+// Internal links in the body get an "href" for the document they point to, so the renderer can link them.
+const aboutPageQuery = groq`*[_type == "aboutPage" && _id == $aboutPageId][0]{
+	...,
+	body[]{
+		...,
+		_type == "block" => {
+			markDefs[]{
+				...,
+				_type == "internalLink" => {
+					"href": select(
+						reference->_type == "recipe" => "/recipe/" + reference->slug.current,
+						reference->_type == "recipesPage" => "/recipe",
+						reference->_type == "tagsPage" => "/tags",
+						reference->_type == "page" => "/" + reference->slug.current
+					)
+				}
+			}
+		}
+	}
+}`;
 
 /**
  * The About page, or null until it is published. Callers hide the page, its links and its sitemap entry
