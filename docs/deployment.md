@@ -100,7 +100,9 @@ Local composite actions:
 - **Where the images live:** the `pr-screenshots` branch, one `pr-<number>/<short sha>/` folder per
   open PR, linked from `raw.githubusercontent.com` (the repository is public). The workflow rewrites
   that branch as a single commit on every run, so it doesn't grow, and removes a PR's folder when
-  the PR closes. Don't commit to it by hand or protect it with a ruleset.
+  the PR closes. Don't commit to it by hand or protect it with a ruleset. Each commit also carries
+  an `apps/website/vercel.json` with `git.deploymentEnabled: false`, so Vercel skips the branch
+  instead of failing a build for every push (the branch has no website to build).
 - **Permissions:** the capture job runs the PR's code with a read-only token. Only the publish and
   cleanup jobs can write (`contents` to push the branch, `pull-requests` for the comment), and they
   run only the scripts in `.github/screenshots`, never the site.
