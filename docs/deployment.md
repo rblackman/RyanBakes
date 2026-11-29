@@ -10,7 +10,9 @@ secrets; it never contains their values.
 - Pushes to `main` build and deploy to production: `ryan-bakes.com` and `www.ryan-bakes.com`.
 - Every other branch and pull request gets a preview deployment, and Vercel comments the URL on the
   PR. Previews are behind Vercel Authentication; the custom domains are public.
-- The project runs Node 22.x. The build runs the website's `prebuild` (Studio schema extract,
+- The project runs Node 26.x, set by `engines.node` in `package.json` (it overrides the Node.js
+  version in the Vercel project settings). pnpm comes from Corepack through the
+  `ENABLE_EXPERIMENTAL_COREPACK=1` project variable and the root `packageManager` field. The build runs the website's `prebuild` (Studio schema extract,
   TypeGen and env validation) before `next build`.
 - Environment variables are set in the Vercel project settings for Production and Preview. They
   must cover every name in `apps/website/.env.example`, or the build fails at env validation.

@@ -24,15 +24,17 @@ More detail lives in:
 
 ### Prerequisites
 
-- Node.js 22 (the `engines` field and the Vercel project both pin 22.x)
-- pnpm through Corepack: `corepack enable` (the root `packageManager` field pins the version)
+- Node.js 26 (the `engines` field pins 26.x, which overrides the Vercel project setting)
+- pnpm through Corepack (the root `packageManager` field pins the version). Node 25 and later no longer
+  ship Corepack, so install it once with `npm install --global corepack`, then run `corepack enable`
 - Access to the Sanity project if you want to run the Studio or read draft content
 
-A dev container (`.devcontainer/devcontainer.json`) is included with Node 22, pnpm and the GitHub CLI.
+A dev container (`.devcontainer/devcontainer.json`) is included with Node 26, Corepack, pnpm and the GitHub CLI.
 
 ### Install
 
 ```bash
+npm install --global corepack   # once per Node install; Node 25+ no longer bundles it
 corepack enable
 pnpm install
 ```
