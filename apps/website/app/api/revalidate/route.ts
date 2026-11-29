@@ -1,3 +1,4 @@
+import { aboutPageId } from "@queries/live/getAboutPage";
 import { isValidSignature, SIGNATURE_HEADER_NAME } from "@sanity/webhook";
 import { serverEnv } from "@shared/config/env.server";
 import { revalidateTag } from "next/cache";
@@ -176,6 +177,11 @@ function getRevalidationTags(payload: SanityWebhookPayload): Set<string> {
 		return tags;
 	}
 
+	if (docType === "aboutPage") {
+		addAboutPageTags(tags, docId);
+		return tags;
+	}
+
 	if (docType === "unit") {
 		tags.add("unit");
 		return tags;
@@ -206,6 +212,11 @@ function addTagsPageTags(tags: Set<string>, docId?: string) {
 	const tagsPageId = docId ?? serverEnv.TAGS_PAGE_KEY;
 
 	tags.add(`page:${tagsPageId}`);
+}
+
+function addAboutPageTags(tags: Set<string>, docId?: string) {
+	tags.add("aboutPage");
+	tags.add(`page:${docId ?? aboutPageId}`);
 }
 
 function addSiteConfigTags(tags: Set<string>, docId?: string) {

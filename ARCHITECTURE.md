@@ -16,7 +16,7 @@ Core principle:
 ├── apps/
 │   ├── cms/                    Sanity Studio
 │   │   ├── schemas/
-│   │   │   ├── documents/      recipe, unit, page, siteConfig, recipesPage, tagsPage, navItem
+│   │   │   ├── documents/      recipe, unit, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
 │   │   │   ├── objects/        ingredient, step, portableText, images, links, ...
 │   │   │   ├── components/     custom Studio inputs
 │   │   │   └── index.ts        registers every type
@@ -99,7 +99,8 @@ text back to fields.
 | `/recipe/[slug]`            | One `recipe`; prebuilt for every slug via `generateStaticParams`           |
 | `/tags`                     | `tagsPage` intro and featured tags, then every distinct tag with its recipe count |
 | `/tags/[slug]`              | Recipes with that tag; prebuilt for every tag; 404 when no recipe uses it  |
-| `/sitemap.xml`              | `app/sitemap.ts`: home, `/recipe`, `/tags`, every recipe not hidden from search engines, every tag page |
+| `/about`                    | `aboutPage` singleton: title, optional photo and body; 404 until it is published |
+| `/sitemap.xml`              | `app/sitemap.ts`: home, `/recipe`, `/tags`, `/about` once published and not hidden from search engines, every recipe not hidden from search engines, every tag page |
 | `/robots.txt`               | `app/robots.ts`: allow all but `/api/` and `/studio`, and link the sitemap |
 | `/studio`                   | Redirect to `NEXT_PUBLIC_SANITY_STUDIO_URL`                                |
 | `/api/revalidate`           | Sanity webhook target (below)                                              |
@@ -123,10 +124,13 @@ title; the site name in the navigation is a paragraph.
 - **Structured data.** `helpers/structured-data/` builds schema.org JSON-LD and
   `components/ui/json-ld` renders it inline. Recipe pages get a `Recipe` (ingredients as shown on the
   page, steps as `HowToStep` linking to `#step-N`, times as ISO 8601 durations, yield, keywords from
-  tags, images in 16x9, 4x3 and 1x1) and a `BreadcrumbList`; tag pages a `BreadcrumbList`; the home
-  page a `WebSite`. Check a page with Google's Rich Results Test.
-- **Sitemap and robots.** `app/sitemap.ts` and `app/robots.ts`. The sitemap query is tagged `recipe`,
-  so publishing a recipe refreshes it.
+  tags, images in 16x9, 4x3 and 1x1) and a `BreadcrumbList`; tag pages and the About page a
+  `BreadcrumbList`; the home page a `WebSite`. Check a page with Google's Rich Results Test.
+- **Sitemap and robots.** `app/sitemap.ts` and `app/robots.ts`. The sitemap queries are tagged `recipe`
+  and `aboutPage`, so publishing a recipe or the About page refreshes it.
+- **About page links.** Once the About page is published, the footer links to it automatically unless a
+  navigation item already does. To show it in the header menu too, add a navigation item that points
+  to it.
 
 ---
 
@@ -143,6 +147,7 @@ Live queries tag their results. When a document is published, a Sanity webhook P
 | `recipesPage`     | `recipesPage`, `page:<id>`                                                        |
 | `tagsPage`        | `tagsPage`, `page:<id>`                                                           |
 | `siteConfig`      | `siteConfig`, `siteConfig:<id>`                                                   |
+| `aboutPage`       | `aboutPage`, `page:<id>`                                                          |
 | `navItem`         | `navItem`                                                                         |
 | `unit`            | `unit`                                                                            |
 

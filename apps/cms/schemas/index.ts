@@ -1,3 +1,4 @@
+import aboutPage from "./documents/aboutPage";
 import navItem from "./documents/navItem";
 import page from "./documents/page";
 import recipe from "./documents/recipe";
@@ -37,5 +38,6 @@ export const schemaTypes = [
 	tagsPage,
 	recipesPage,
 	page,
+	aboutPage,
 	navItem,
 ];

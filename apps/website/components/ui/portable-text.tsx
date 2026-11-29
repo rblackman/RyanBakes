@@ -8,6 +8,7 @@ import type {
 import { PortableText as PortableTextComponent } from "@portabletext/react";
 import type { PortableTextBlock, TypedObject } from "@portabletext/types";
 import Link from "next/link";
+import { stegaClean } from "next-sanity";
 import type { ReactNode } from "react";
 import "server-only";
 import Heading from "./heading";
@@ -15,6 +16,13 @@ import Heading from "./heading";
 type ExternalLinkProps = Readonly<{
 	_type: string;
 	href: string;
+}>;
+
+/** An internal link whose query resolved the target's path into `href`. Unresolved ones have no `href`. */
+type InternalLinkProps = Readonly<{
+	_type: string;
+	href?: string | null | undefined;
+	anchor?: string | undefined;
 }>;
 
 function UnknownMark({ children, markType }: { children: ReactNode; markType: string }) {
@@ -49,6 +57,15 @@ const marks = {
 			return <a href={href}>{children}</a>;
 		}
 		return <UnknownMark markType={markType}>{children}</UnknownMark>;
+	},
+	internalLink: ({ children, value }: PortableTextMarkComponentProps<InternalLinkProps>) => {
+		const href = stegaClean(value?.href)?.trim();
+		// Queries that don't resolve internal links leave no href: show the text without a link.
+		if (!href) {
+			return <>{children}</>;
+		}
+		const anchor = stegaClean(value?.anchor)?.trim().replace(/^#/, "");
+		return <Link href={anchor ? `${href}#${encodeURIComponent(anchor)}` : href}>{children}</Link>;
 	},
 	fraction: ({ children, markType }: { children: ReactNode; markType: string }) => {
 		const childArray = children as unknown as Array<string | ReactNode>;

@@ -1,4 +1,5 @@
 import {
+	FcAbout,
 	FcAlphabeticalSortingAz,
 	FcBookmark,
 	FcClock,
@@ -103,6 +104,7 @@ export const deskStructure: StructureResolver = (S, context) =>
 						.items([
 							singletonItem(S, "recipesPage", FcShop),
 							singletonItem(S, "tagsPage", FcBookmark),
+							singletonItem(S, "aboutPage", FcAbout),
 							S.divider(),
 							S.listItem()
 								.id("other-pages")

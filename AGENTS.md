@@ -140,8 +140,8 @@ The website uses Zod 4. Write the current API, not Zod 3 habits:
   URL, description, robots and full Open Graph and Twitter objects. Next.js replaces a parent's
   `openGraph` and `twitter` instead of merging them, so don't set those by hand in a page.
 - Structured data (JSON-LD) is built by pure functions in `helpers/structured-data/` and rendered with
-  `@components/ui/json-ld`. Recipe pages emit `Recipe` and `BreadcrumbList`, tag pages
-  `BreadcrumbList`, the home page `WebSite`. Leave a property out when its value is empty; never emit a
+  `@components/ui/json-ld`. Recipe pages emit `Recipe` and `BreadcrumbList`, tag pages and the About
+  page `BreadcrumbList`, the home page `WebSite`. Leave a property out when its value is empty; never emit a
   placeholder. Keep the step anchors (`#step-1`, ...) in the steps list, since `HowToStep.url` links to
   them. Cover new builders in a `*.test.ts` next to them.
 - Server components by default. Add `"use client"` only for real interactivity, as a small leaf.

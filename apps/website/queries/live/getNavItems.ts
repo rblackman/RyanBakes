@@ -6,7 +6,7 @@ export interface NavItemQueryResult {
 	id: string;
 	name: string;
 	pageInfo: {
-		type: "recipesPage" | "tagsPage" | "page";
+		type: "recipesPage" | "tagsPage" | "aboutPage" | "page";
 		slug: { current: string } | null;
 	};
 }
