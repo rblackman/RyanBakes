@@ -52,9 +52,17 @@ for attempt in 1 2 3 4 5; do
 	git -C "$work" config "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${auth}"
 
 	base=""
+	# A failed listing (network, auth) must not read as "no branch", or cleanup would report success
+	# and leave the images behind. Retry it like a rejected push.
+	if ! heads="$(git -C "$work" ls-remote "$remote" "$ref")"; then
+		echo "Couldn't list ${SCREENSHOTS_BRANCH} on the remote; retrying."
+		sleep $((attempt * 3))
+		continue
+	fi
+
 	# ls-remote patterns also match on the tail of a ref (feature/pr-screenshots), so compare the
 	# full ref name exactly.
-	if git -C "$work" ls-remote "$remote" "$ref" | awk -v ref="$ref" '$2 == ref { found = 1 } END { exit !found }'; then
+	if awk -v ref="$ref" '$2 == ref { found = 1 } END { exit !found }' <<< "$heads"; then
 		git -C "$work" fetch -q --depth=1 "$remote" "$ref"
 		base="$(git -C "$work" rev-parse FETCH_HEAD)"
 		git -C "$work" checkout -q --detach FETCH_HEAD
