@@ -28,6 +28,10 @@ export default function MainNavItem({
 			url = "/tags";
 			break;
 		}
+		case "aboutPage": {
+			url = "/about";
+			break;
+		}
 		default: {
 			assertUnreachable(type);
 		}

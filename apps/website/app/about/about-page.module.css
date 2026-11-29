@@ -1,0 +1,34 @@
+/* Photo beside the text on wide screens, above it on phones. */
+.withPhoto {
+	display: grid;
+	grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+	align-items: start;
+	gap: var(--space-6);
+}
+
+.photo {
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--card-shadow);
+}
+
+.body {
+	font-size: 1.05rem;
+	line-height: 1.65;
+}
+
+/* The page title already sits above the body, so its first heading needs no extra space. */
+.body > :first-child {
+	margin-top: 0;
+}
+
+@media only screen and (max-width: 768px) {
+	.withPhoto {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	.photo {
+		max-width: min(100%, 20rem);
+	}
+}

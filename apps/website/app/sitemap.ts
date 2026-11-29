@@ -1,16 +1,18 @@
 import tagHref from "@helpers/tag-href";
+import getAboutPage from "@queries/live/getAboutPage";
 import getSitemapRecipes from "@queries/live/getSitemapRecipes";
 import getSiteInfo from "@shared/lib/site-info";
 import type { MetadataRoute } from "next";
 import "server-only";
 
 /**
- * /sitemap.xml: the home page, the recipe and tag indexes, every recipe that isn't hidden from search
- * engines, and every tag page. lastModified is the newest update among the recipes a page lists.
- * Regenerated when a recipe is published (the query is tagged "recipe").
+ * /sitemap.xml: the home page, the recipe and tag indexes, the About page once it is published and not
+ * hidden from search engines, every recipe that isn't hidden, and every tag page. lastModified is the
+ * newest update among the recipes a page lists (the About page's own last update for /about).
+ * Regenerated when a recipe or the About page is published (the queries are tagged "recipe" and "aboutPage").
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-	const [recipes, { baseUrl }] = await Promise.all([getSitemapRecipes(), getSiteInfo()]);
+	const [recipes, about, { baseUrl }] = await Promise.all([getSitemapRecipes(), getAboutPage(), getSiteInfo()]);
 	const absolute = (path: string) => new URL(path, baseUrl).toString();
 	const newest = (dates: ReadonlyArray<string>) =>
 		dates.reduce<string | undefined>((a, b) => (!a || b > a ? b : a), undefined);
@@ -32,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		withDate(absolute("/"), latest),
 		withDate(absolute("/recipe"), latest),
 		withDate(absolute("/tags"), latest),
+		...(about && about.disallowRobots !== true ? [withDate(absolute("/about"), about._updatedAt)] : []),
 		...listed.map((recipe) => withDate(absolute(`/recipe/${encodeURIComponent(recipe.slug)}`), recipe.updatedAt)),
 		...[...tagDates.entries()]
 			.sort(([a], [b]) => a.localeCompare(b))

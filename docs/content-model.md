@@ -14,13 +14,15 @@ website guards every field.
 
 - **Recipes**: All recipes (A to Z), Recently updated, and Recipes by tag (one list per tag in use,
   read live from the dataset, handy for reusing existing tags)
-- **Pages**: Recipes Page and Tags Page (singletons), and Other pages (`page`, including the homepage)
+- **Pages**: Recipes Page, Tags Page and About Page (singletons), and Other pages (`page`, including the homepage)
 - **Settings**: Global Settings (`siteConfig` singleton), Navigation (`navItem`), Units of measure (`unit`)
 
 Singletons are listed in `apps/cms/singletons.ts` and opened by fixed document IDs: `siteConfig`,
-`tagsPage` and `recipesPage`. The website finds them through the `SITE_CONFIG_KEY`, `TAGS_PAGE_KEY` and
-`RECIPES_PAGE_KEY` environment variables. `sanity.config.ts` hides them from "Create new" and removes
-the duplicate and delete actions, so a second copy cannot be made by accident.
+`tagsPage`, `recipesPage` and `aboutPage`. The website finds the first three through the
+`SITE_CONFIG_KEY`, `TAGS_PAGE_KEY` and `RECIPES_PAGE_KEY` environment variables, and the About page by
+its fixed ID (`aboutPageId` in `apps/website/queries/live/getAboutPage.ts`). `sanity.config.ts` hides
+them from "Create new" and removes the duplicate and delete actions, so a second copy cannot be made
+by accident.
 
 The recipe editor has four tabs: Recipe (title, slug, picture, commentary, times, servings, tags),
 Ingredients, Steps, and Search and sharing.
@@ -38,7 +40,8 @@ draft mode) and a Dashboard.
 | `page`        | A general content page; the homepage is one | `title`, `slug`, `content[]` (`inlineImage`, `textSection`, `recipePreview`). On the homepage the blocks render below the `siteConfig` tagline |
 | `recipesPage` | Content for `/recipe` (singleton)           | `title`, `intro`, `featuredRecipe` (ref), `secondaryFeatured[]` (2 to 6 recipe refs)                                                        |
 | `tagsPage`    | Content for `/tags` (singleton)             | `title`, `intro`, `featuredTag`, `secondaryFeature[]` (2 to 6 tag strings). Featured tags must match a recipe tag exactly or they are skipped |
-| `navItem`     | One entry in the main navigation            | `name`, `page` (ref to `page`, `tagsPage` or `recipesPage`)                                                                                 |
+| `aboutPage`   | Content for `/about` (singleton)            | `title`, optional `photo` (`imageWithAlt`), `body` (`portableText`); SEO group: optional `description` (falls back to the start of the body), `ogDescription`, `openGraphImage` (falls back to the photo) and `disallowRobots`. `/about` returns 404 until it is published |
+| `navItem`     | One entry in the main navigation            | `name`, `page` (ref to `page`, `tagsPage`, `recipesPage` or `aboutPage`)                                                                    |
 
 Recipe pages also describe the recipe to search engines as schema.org `Recipe` structured data, built
 from these fields: `title`, `description`, `picture`, `totalTime` and `bakeTime` (prep time is the

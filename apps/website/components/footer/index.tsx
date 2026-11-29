@@ -1,4 +1,5 @@
 import MainNavItem from "@components/menu/main-nav-item";
+import getAboutPage from "@queries/live/getAboutPage";
 import getNavItems from "@queries/live/getNavItems";
 import getSiteConfig from "@queries/live/getSiteConfig";
 import { defaultSiteTitle } from "@shared/config/site-defaults";
@@ -7,10 +8,15 @@ import { stegaClean } from "next-sanity";
 import "server-only";
 import styles from "./footer.module.css";
 
-/** Site footer: the site name and the same links as the main menu, so a long recipe doesn't end in a dead end. */
+/**
+ * Site footer: the site name and the same links as the main menu, so a long recipe doesn't end in a dead end.
+ * Once the About page is published it is always linked here, even when the menu doesn't list it.
+ */
 export default async function Footer() {
-	const [{ title }, navItems] = await Promise.all([getSiteConfig(), getNavItems()]);
+	const [{ title }, navItems, about] = await Promise.all([getSiteConfig(), getNavItems(), getAboutPage()]);
 	const siteName = title && stegaClean(title).trim() ? title : defaultSiteTitle;
+	const aboutName = about?.title && stegaClean(about.title).trim() ? about.title : "About";
+	const showAbout = about !== null && !navItems.some(({ pageInfo }) => pageInfo?.type === "aboutPage");
 
 	return (
 		<div className={styles.footerWrap}>
@@ -19,7 +25,7 @@ export default async function Footer() {
 					<Link href="/">{siteName}</Link>
 				</p>
 
-				{navItems.length > 0 && (
+				{(navItems.length > 0 || showAbout) && (
 					<nav aria-label="Footer">
 						<ul className={styles.navList}>
 							{navItems.map(({ id, ...item }) => (
@@ -27,6 +33,11 @@ export default async function Footer() {
 									<MainNavItem item={item} />
 								</li>
 							))}
+							{showAbout && (
+								<li>
+									<MainNavItem item={{ name: aboutName, pageInfo: { type: "aboutPage", slug: null } }} />
+								</li>
+							)}
 						</ul>
 					</nav>
 				)}
