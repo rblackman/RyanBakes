@@ -32,6 +32,14 @@ pnpm typecheck:website            # fast type check while iterating
 pnpm -w exec biome check --write <paths>   # format and lint specific files
 ```
 
+pnpm settings live in `pnpm-workspace.yaml`; pnpm 12 reads only auth and registry settings from `.npmrc`.
+A new dependency with install scripts must be listed in `allowBuilds` there (`true` to allow, `false` to
+refuse), or `pnpm install` fails. Decide each one on purpose; don't allow builds wholesale.
+
+TypeScript 7 (the native compiler) runs `tsc` and the type check in `next build`. It has no language
+service plugins yet, so the editor doesn't load Next.js's `next` plugin; `tsc` and the build still catch
+type errors.
+
 `pnpm build` and `pnpm dev:website` need a valid `apps/website/.env` (copy `.env.example`). Without
 one, `pnpm ci:verify` still works for schema, lint and type checks.
 
@@ -180,7 +188,7 @@ Biome formats and lints everything (tabs, width 120). Do not add Prettier or ESL
 
 ### GitHub Actions
 
-- Use `actions/checkout@v5` and `actions/setup-node@v6`, Node `26`, pnpm through Corepack (installed from npm, since Node 25+ no
+- Use `actions/checkout@v7` and `actions/setup-node@v7`, Node `26`, pnpm through Corepack (installed from npm, since Node 25+ no
   longer bundles it), and
   `pnpm install --frozen-lockfile`. Reuse the `.github/actions/setup` composite action.
 - Keep Verify before Build and keep fork PRs safe (no secrets for forks).
