@@ -30,7 +30,6 @@
 	"customizations": {
 		"vscode": {
 			"settings": {
-				"typescript.tsdk": "${containerWorkspaceFolder}/node_modules/typescript/lib",
 				"cSpell.configFile": "${containerWorkspaceFolder}/.vscode/cspell.json"
 			},
 			"extensions": [
@@ -39,7 +38,8 @@
 				"github.vscode-github-actions",
 				"redhat.vscode-yaml",
 				"sanity-io.vscode-sanity",
-				"streetsidesoftware.code-spell-checker"
+				"streetsidesoftware.code-spell-checker",
+				"TypeScriptTeam.native-preview"
 			]
 		}
 	}
