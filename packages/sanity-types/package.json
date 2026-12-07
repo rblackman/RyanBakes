@@ -9,6 +9,6 @@
 		}
 	},
 	"dependencies": {
-		"@sanity/client": "^8.17.0"
+		"@sanity/client": "^8.18.0"
 	}
 }
