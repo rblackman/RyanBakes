@@ -16,6 +16,11 @@ secrets; it never contains their values.
   TypeGen and env validation) before `next build`.
 - Environment variables are set in the Vercel project settings for Production and Preview. They
   must cover every name in `apps/website/.env.example`, or the build fails at env validation.
+- **Speed Insights:** `<SpeedInsights />` in `app/layout.tsx` (`@vercel/speed-insights`) reports
+  real visitors' Core Web Vitals, including client-side navigations, to the project's Speed Insights
+  tab. It only collects once Speed Insights is enabled for the project in the Vercel dashboard. The
+  free tier covers 10,000 events per rolling 30 days and pauses collection, without charging, past
+  that. In local and CI builds (`next start`) its script request answers 404, which is expected.
 
 ## Content updates (Sanity webhook)
 
@@ -51,7 +56,7 @@ deployment.
 
 | Workflow                     | Runs on                               | What it does |
 | ---------------------------- | ------------------------------------- | ------------ |
-| `ci.yml`                     | Every PR, pushes to `main`, manual    | **Verify** (typegen, `biome ci`, `tsc` for both apps, unit tests; same checks as `pnpm ci:verify`, no secrets needed), then **Build** (`pnpm build`, skipped for fork PRs). Also **Dependency review** (PRs; fails on new high or critical vulnerabilities) and **Lint workflows** (actionlint). |
+| `ci.yml`                     | Every PR, pushes to `main`, manual    | **Verify** (typegen, `biome ci`, `tsc` for both apps, unit tests; same checks as `pnpm ci:verify`, no secrets needed), then **Build** (the Studio, then the website with `next build --analyze`; skipped for fork PRs; uploads a `bundle-analysis` artifact, see [Bundle analysis](#bundle-analysis)). Also **Dependency review** (PRs; fails on new high or critical vulnerabilities) and **Lint workflows** (actionlint). |
 | `pr-title.yml`               | PRs (opened, edited, updated)         | Runs commitlint on the PR title (`.github/commitlint-pr-title.config.mjs`: repo rules, no default ignores), because squash merges use it as the commit message. Skips bot PRs. |
 | `codeql.yml`                 | PRs, pushes to `main`, weekly, manual | CodeQL (`security-extended`) for JavaScript/TypeScript and for the workflows themselves |
 | `lighthouse.yml`             | PRs (not forks), manual               | Builds the website, serves it with `next start` and runs Lighthouse CI five times each on `/`, `/tags` and a recipe page, mobile then desktop. Budgets in `lighthouserc.json`. Not required yet; see [Lighthouse](#lighthouse). |
@@ -87,6 +92,17 @@ Local composite actions:
 - `.github/actions/write-website-env` writes `apps/website/.env` from repository variables and
   secrets for the Build job. Dependabot PRs read **Dependabot** secrets, so
   `SANITY_REVALIDATE_SECRET` and `SANITY_VIEWER_TOKEN` must be set there too for their Build job.
+
+### Bundle analysis
+
+- **What it is:** the Build job runs `next build --analyze`, so the same Turbopack build also writes
+  Next.js's bundle analyzer (UI and data) to `apps/website/.next/diagnostics/analyze`. The job
+  uploads that folder as the run's `bundle-analysis` artifact (kept 14 days). Runs on `main` give a
+  baseline to compare a PR against.
+- **How to view:** download and unzip the artifact, then serve the folder over HTTP, for example
+  `npx serve bundle-analysis`, and open the URL it prints. The UI fetches its data, so opening the
+  HTML file straight from disk doesn't work. Locally, `pnpm --filter website exec next analyze`
+  builds and opens the same view.
 
 ### PR screenshots
 

@@ -142,8 +142,9 @@ Anything that starts with `NEXT_PUBLIC_` ends up in the browser bundle, so never
 ## CI and deployment
 
 - **CI** (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: a Verify job
-  (the `pnpm ci:verify` checks), then a Build job (`pnpm build`) that is skipped for PRs from forks,
-  plus dependency review and workflow linting. PR titles are checked with commitlint.
+  (the `pnpm ci:verify` checks), then a Build job (the Studio, then the website with
+  `next build --analyze`) that is skipped for PRs from forks and uploads a `bundle-analysis`
+  artifact, plus dependency review and workflow linting. PR titles are checked with commitlint.
 - **Lighthouse** (`.github/workflows/lighthouse.yml`) builds the site on every pull request and
   audits the home page, `/tags` and a recipe on mobile and desktop. Scores and failed audits are in
   the job summary, and the full reports are in the run's `lighthouse-reports` artifact. Not a
