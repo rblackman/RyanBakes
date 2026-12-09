@@ -4,6 +4,7 @@ import DisableDraftMode from "@components/ui/disable-draft-mode";
 import { SanityLive } from "@shared/lib/live";
 import { handleLiveEvent } from "@shared/lib/live-action";
 import getSiteInfo from "@shared/lib/site-info";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { VercelToolbar } from "@vercel/toolbar/next";
 import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Source_Sans_3 } from "next/font/google";
@@ -87,6 +88,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 				</main>
 				<Footer />
 				<SanityLive action={handleLiveEvent} />
+				{/* Real-user Core Web Vitals for Vercel's Speed Insights dashboard, soft navigations included. */}
+				<SpeedInsights />
 				{isEnabled ? (
 					<>
 						<VisualEditing />

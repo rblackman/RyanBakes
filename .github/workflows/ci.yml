@@ -93,10 +93,26 @@ jobs:
           next_public_sanity_studio_url: ${{ vars.NEXT_PUBLIC_SANITY_STUDIO_URL }}
           sanity_viewer_token: ${{ secrets.SANITY_VIEWER_TOKEN }}
 
+      - name: Build Studio
+        run: pnpm run build:cms
+
       # The website's prebuild runs typegen and validates the env first,
-      # preserving the extract -> typegen -> build order.
-      - name: Build all workspaces
-        run: pnpm run build
+      # preserving the extract -> typegen -> build order. --analyze makes this
+      # same Turbopack build also write the bundle analyzer (UI + data) to
+      # .next/diagnostics/analyze, so there's no second build.
+      - name: Build website (with bundle analysis)
+        run: pnpm --filter website build --analyze
+
+      # To view: download the artifact, unzip it and serve the folder over HTTP
+      # (for example `npx serve bundle-analysis`); the UI fetches its data, so
+      # opening the HTML file directly doesn't work.
+      - name: Upload bundle analysis
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-analysis
+          path: apps/website/.next/diagnostics/analyze
+          if-no-files-found: error
+          retention-days: 14
 
   dependency-review:
     name: Dependency review
