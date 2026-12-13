@@ -99,6 +99,7 @@ text back to fields.
 | `/`                         | `siteConfig` tagline and description, the content blocks of the `page` referenced by `siteConfig.homepage`, then the most used tags |
 | `/recipe`                   | `recipesPage` singleton: featured recipe and secondary featured recipes    |
 | `/recipe/[slug]`            | One `recipe`; prebuilt for every slug via `generateStaticParams`           |
+| `/recipe/[slug]/share-image` | 1200x630 PNG title card (`ImageResponse`); the sharing image of a recipe with no photo; prebuilt for every slug |
 | `/tags`                     | `tagsPage` intro and featured tags, then every distinct tag with its recipe count |
 | `/tags/[slug]`              | Recipes with that tag; prebuilt for every tag; 404 when no recipe uses it  |
 | `/about`                    | `aboutPage` singleton: title, optional photo and body; 404 until it is published |
@@ -123,6 +124,15 @@ title; the site name in the navigation is a paragraph.
   name, locale, type) and a Twitter card. Recipes use the type `article`, their sharing image and
   description (falling back to the main picture and description), and `noindex, nofollow` when
   "Hide from search engines" is on.
+- **Title card.** A recipe with no sharing image and no picture shares a generated card instead:
+  the title in EB Garamond on the enamel blue, the site name in the jade accent and the site's host
+  ([example](./docs/images/title-card.png)). `app/recipe/[slug]/share-image/route.tsx` draws it with
+  Next.js's `ImageResponse` from `title-card.tsx` (inline styles with the palette's literal values,
+  since Satori can't read CSS variables) and the font files in `apps/website/assets/fonts` (latin
+  subsets from Fontsource, OFL). It reads the recipe through the same tagged query as the page, so
+  it refreshes when the recipe is published. The page links it with a `?v=` fingerprint of the
+  title (`helpers/share-card.ts`), so sites that cache shared images by URL pick up a rename. The
+  `Recipe` JSON-LD leaves the card out: Google wants photos of the dish there.
 - **Structured data.** `helpers/structured-data/` builds schema.org JSON-LD and
   `components/ui/json-ld` renders it inline. Recipe pages get a `Recipe` (ingredients as shown on the
   page, steps as `HowToStep` linking to `#step-N`, times as ISO 8601 durations, yield, keywords from

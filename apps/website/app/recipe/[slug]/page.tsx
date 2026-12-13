@@ -4,6 +4,7 @@ import JsonLd from "@components/ui/json-ld";
 import Tags from "@components/ui/tags";
 import buildPageMetadata, { type SocialImage } from "@helpers/page-metadata";
 import resolveParams from "@helpers/resolve-params";
+import { shareCardPath, shareCardSize } from "@helpers/share-card";
 import buildBreadcrumbJsonLd from "@helpers/structured-data/breadcrumbs";
 import buildRecipeJsonLd from "@helpers/structured-data/recipe";
 import type { JsonLd as JsonLdData } from "@helpers/structured-data/types";
@@ -35,7 +36,8 @@ export async function generateMetadata({ params }: Readonly<Props>): Promise<Met
 
 	const title = stegaClean(recipe.title)?.trim() || "Recipe";
 	const description = stegaClean(recipe.description)?.trim();
-	// The sharing description and image are optional and fall back to the main description and picture.
+	// The sharing description and image are optional and fall back to the main description and picture,
+	// and with neither image to the generated title card.
 	const sharingDescription = stegaClean(recipe.ogDescription)?.trim();
 	const sharingImage = recipe.openGraphImage?.asset ? recipe.openGraphImage : recipe.picture;
 	const tags = stegaClean(recipe.tags ?? []);
@@ -47,6 +49,10 @@ export async function generateMetadata({ params }: Readonly<Props>): Promise<Met
 		const alt = sharingImage.emptyAlt ? undefined : stegaClean(sharingImage.alt)?.trim() || undefined;
 		ogImage = { url: socialImageUrl(sharingImage, 1200, 630), width: 1200, height: 630, alt };
 		twitterImage = { url: socialImageUrl(sharingImage, 1200, 600), width: 1200, height: 600, alt };
+	} else {
+		// No photo yet: share the generated title card. The Twitter card falls back to the same image.
+		const url = new URL(shareCardPath(slug, title), site.baseUrl).toString();
+		ogImage = { url, ...shareCardSize, alt: title };
 	}
 
 	return buildPageMetadata({
