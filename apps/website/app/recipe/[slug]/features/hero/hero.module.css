@@ -59,6 +59,23 @@
 	font-weight: 500;
 }
 
+/*
+ * A recipe without a photo yet: the title band on its own, full width, with no empty photo area above
+ * it. After the breakpoint rules so it wins over their aspect ratios.
+ */
+.heroContainer.noPicture {
+	aspect-ratio: auto;
+	place-content: stretch;
+}
+
+.noPicture .headingWrap {
+	max-width: none;
+	margin: 0;
+	background: var(--primary);
+	backdrop-filter: none;
+	padding-top: var(--space-6);
+}
+
 @media only screen and (min-width: 1001px) {
 	.headingWrap {
 		padding: var(--space-5) var(--space-7);

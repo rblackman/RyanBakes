@@ -83,7 +83,7 @@ website would silently drop that ingredient from the step.
 | `simplePortableText` | Short rich text                           | No block styles. Marks: strong, em, code, `fraction`. Same annotations                                                        |
 | `textSection`        | `page.content`, `step.content`            | Wraps one `portableText` field                                                                                                |
 | `inlineImage`        | `page.content`, `step.content`            | Image with `alt`/`emptyAlt`, `size` (Small/Medium/Full), `position` (Left/Right/Block), optional `aspectRatio`                |
-| `imageWithAlt`       | `recipe.picture`, `recipe.openGraphImage` | Image with `alt`, or `emptyAlt` for decorative images                                                                         |
+| `imageWithAlt`       | `recipe.picture`, `recipe.openGraphImage` | Image with `alt`, or `emptyAlt` for decorative images. Both recipe fields are optional; alt text is only checked once an image is set |
 | `recipePreview`      | `page.content`                            | A card linking to a `recipe`; `large` switches to the featured layout                                                         |
 | `externalLink`       | Portable Text annotation                  | `href`                                                                                                                        |
 | `internalLink`       | Portable Text annotation                  | `reference` to a `page`, `recipe`, `tagsPage` or `recipesPage`, plus an optional `anchor`                                     |

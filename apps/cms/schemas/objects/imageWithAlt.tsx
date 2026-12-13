@@ -12,9 +12,17 @@ export default defineType({
 			type: "string",
 			validation: (Rule) =>
 				Rule.custom((alt, ctx) => {
-					const parent = ctx.parent as { emptyAlt?: boolean } | undefined;
-					if (typeof alt === "string" && alt.length > 0) return true;
-					if (parent?.emptyAlt === true) return true;
+					const parent = ctx.parent as { asset?: unknown; emptyAlt?: boolean } | undefined;
+					// Removing an image can leave the object behind without an asset; there is nothing to describe then.
+					if (!parent?.asset) {
+						return true;
+					}
+					if (typeof alt === "string" && alt.length > 0) {
+						return true;
+					}
+					if (parent.emptyAlt === true) {
+						return true;
+					}
 					return "Must provide alt text.";
 				}),
 		}),

@@ -56,9 +56,9 @@ export default defineType({
 			name: "picture",
 			title: "Picture",
 			type: "imageWithAlt",
-			description: "The main photo, shown at the top of the recipe and on recipe cards.",
+			description:
+				"Optional. The main photo, shown at the top of the recipe and on recipe cards. Leave it empty for a recipe you haven't made yet: the page shows the title band on its own and the cards show a placeholder. Google only shows a recipe in its recipe results once it has a photo.",
 			group: "recipe",
-			validation: (Rule) => Rule.required(),
 		}),
 		defineField({
 			name: "commentary",

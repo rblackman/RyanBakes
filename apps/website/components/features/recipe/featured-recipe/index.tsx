@@ -1,5 +1,6 @@
 import Heading from "@components/ui/heading";
 import Image from "@components/ui/image";
+import ImagePlaceholder from "@components/ui/image-placeholder";
 import PortableText from "@components/ui/portable-text";
 import Tags from "@components/ui/tags";
 import type { Recipe } from "@ryan-bakes/sanity-types";
@@ -39,7 +40,7 @@ export default function FeaturedRecipe({ recipe, priority = false, large = false
 
 	return (
 		<div className={recipeClass}>
-			{picture && (
+			{picture?.asset ? (
 				<Image
 					image={picture}
 					width={large ? largeImageWidth : compactImageWidth}
@@ -51,6 +52,8 @@ export default function FeaturedRecipe({ recipe, priority = false, large = false
 					}
 					preload={priority}
 				/>
+			) : (
+				<ImagePlaceholder aspectRatio={1} className={styles.img} />
 			)}
 
 			<Heading level={2} className={styles.heading}>
