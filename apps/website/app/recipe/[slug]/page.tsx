@@ -18,6 +18,7 @@ import type { Metadata } from "next";
 import { stegaClean } from "next-sanity";
 import "server-only";
 import RecipeCommentary from "./features/commentary";
+import RecipeCredit from "./features/credit";
 import RecipeHero from "./features/hero";
 import RecipeIngredients from "./features/ingredients";
 import RecipeSteps from "./features/steps";
@@ -95,6 +96,7 @@ export default async function Page({ params }: Readonly<Props>) {
 			<RecipeHero recipe={recipe} />
 			<div className="content">
 				<Tags tags={tags} />
+				<RecipeCredit source={recipe.source} />
 				<RecipeCommentary commentary={commentary} />
 				<BakeModeToggle />
 				<RecipeIngredients ingredients={ingredients} units={units} />

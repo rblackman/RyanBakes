@@ -24,7 +24,8 @@ its fixed ID (`aboutPageId` in `apps/website/queries/live/getAboutPage.ts`). `sa
 them from "Create new" and removes the duplicate and delete actions, so a second copy cannot be made
 by accident.
 
-The recipe editor has four tabs: Recipe (title, slug, picture, commentary, times, servings, tags),
+The recipe editor has four tabs: Recipe (title, slug, picture, commentary, times, servings, original
+recipe, tags),
 Ingredients, Steps, and Search and sharing.
 
 The Studio also has Vision (GROQ playground), the Presentation tool (live preview of the website in
@@ -34,7 +35,7 @@ draft mode) and a Dashboard.
 
 | Type          | Purpose                                     | Key fields                                                                                                                                  |
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipe`      | A recipe page at `/recipe/[slug]`           | `title`, `slug`, `picture`, `commentary`, `preheat` (°F), `bakeTime` and `totalTime` (minutes), `serves`, `ingredients[]`, `steps[]`, `tags[]`, `showBakerPercentage`; SEO group: `description`, optional `ogDescription` and `openGraphImage` (fall back to `description` and `picture`), `disallowRobots` |
+| `recipe`      | A recipe page at `/recipe/[slug]`           | `title`, `slug`, `picture`, `commentary`, `preheat` (°F), `bakeTime` and `totalTime` (minutes), `serves`, optional `source` (`author`, `url`: the original recipe, credited on the page), `ingredients[]`, `steps[]`, `tags[]`, `showBakerPercentage`; SEO group: `description`, optional `ogDescription` and `openGraphImage` (fall back to `description` and `picture`), `disallowRobots` |
 | `unit`        | A unit of measure referenced by ingredients | `name`, `abbreviation`, `system` (Imperial/Metric), `type` (Volume/Weight), `display` (Fraction/Decimal), `noUnit`, `noCount`               |
 | `siteConfig`  | Global settings (singleton)                 | `title`, `tagline` and `description` (homepage hero and default meta description), `url`, `lang`, `mainNav[]` (refs to `navItem`), `homepage` (ref to `page`) |
 | `page`        | A general content page; the homepage is one | `title`, `slug`, `content[]` (`inlineImage`, `textSection`, `recipePreview`). On the homepage the blocks render below the `siteConfig` tagline |
@@ -48,7 +49,10 @@ from these fields: `title`, `description`, `picture`, `totalTime` and `bakeTime`
 difference), `serves`, `tags` (as keywords), `ingredients` (as the page shows them) and `steps` (title
 and text). Empty fields are left out, so filling in times, servings and a picture is what makes a
 recipe eligible for Google's recipe results. The author is "Ryan Blackman" (`defaultAuthorName` in
-`apps/website/shared/config/site-defaults.ts`); there is no author field.
+`apps/website/shared/config/site-defaults.ts`), unless the recipe has an Original Recipe (`source`): then
+the page shows "Original recipe by <author>" linked to the original, and the structured data names that
+author and links the original as `isBasedOn`. "Hide from search engines" (`disallowRobots`) is separate:
+it adds a noindex, nofollow robots tag and leaves the recipe out of the sitemap.
 
 Tags are plain strings on each recipe, not documents. `/tags` and `/tags/[slug]` are built from the
 distinct values across all recipes, so a tag exists only while a recipe uses it and matching is
