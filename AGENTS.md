@@ -220,8 +220,8 @@ Do not, unless the person you are working for explicitly asks in this task:
 - Commit `.env` files or write a secret value anywhere (code, docs, logs, PR text). Names only.
 - Edit generated files: `packages/sanity-types/sanity.types.ts`, `apps/cms/schema.json`.
 - Edit `pnpm-lock.yaml` by hand, or add, remove or upgrade dependencies as a side effect.
-- Edit the vendored agent skills in `.agents/skills`, `.claude/skills` or `.copilot/skills`
-  (they are third-party and tracked in `skills-lock.json`).
+- Edit the vendored agent skills in `.agents/skills` or `.claude/skills` (they are third-party
+  and tracked in `skills-lock.json`).
 - Deploy the Studio, trigger a production deployment, or create, edit, publish or delete Sanity
   content. Code changes go through pull requests; content changes happen in the Studio.
 - Disable lint rules, loosen `tsconfig`, skip CI steps or mark tests as skipped.
@@ -236,6 +236,5 @@ When unsure, choose the most explicit and safest option, and say what you assume
 Task-specific instructions for agents are vendored in `.agents/skills/` (mirrored to
 `.claude/skills/` for Claude Code), pinned in `skills-lock.json`. Useful ones here include
 `sanity-best-practices`, `content-modeling-best-practices`, `seo-aeo-best-practices`,
-`vercel-composition-patterns`, `frontend-design` and `github-actions-hardening`.
-`.copilot/skills/` holds the Squad CLI's skills. Read a skill when its task comes up; this file
-wins where they disagree.
+`vercel-composition-patterns`, `frontend-design` and `github-actions-hardening`. Read a skill
+when its task comes up; this file wins where they disagree.
