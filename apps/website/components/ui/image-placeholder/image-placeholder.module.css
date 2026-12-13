@@ -1,0 +1,16 @@
+.placeholder {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	max-width: 100%;
+	overflow: hidden;
+	background-color: var(--primary-light);
+	color: var(--primary);
+}
+
+.icon {
+	width: clamp(1.5rem, 30%, 4rem);
+	height: auto;
+	aspect-ratio: 1;
+	opacity: 0.55;
+}

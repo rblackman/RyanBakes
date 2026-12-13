@@ -177,6 +177,13 @@ describe("buildRecipeJsonLd", () => {
 		]);
 	});
 
+	it("leaves the image out for a recipe without a picture, or with one that has no asset", () => {
+		const { picture: _picture, ...withoutPicture } = fullRecipe;
+		assert.equal(build(withoutPicture)?.image, undefined);
+		assert.equal(build({ ...fullRecipe, picture: { _type: "imageWithAlt", alt: "Pizza" } })?.image, undefined);
+		assert.equal(build(withoutPicture)?.name, "Detroit Pizza");
+	});
+
 	it("converts times to ISO 8601 durations, with prep as total minus bake", () => {
 		assert.equal(jsonLd?.totalTime, "PT4H40M");
 		assert.equal(jsonLd?.cookTime, "PT14M");

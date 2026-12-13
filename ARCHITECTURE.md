@@ -216,6 +216,11 @@ applies the crop and hotspot set in the Studio. Images never go through Vercel's
 - Pass `sizes` when the rendered width differs from `width`, and `preload` only on the image that is
   likely the page's largest contentful paint (the recipe hero and the featured recipe).
 - Alt text comes from the image's `alt` field, or is empty when `emptyAlt` is set.
+- A recipe's `picture` is optional, so a recipe can go up before it has been made. Without one, the
+  recipe page shows the title band on its own (no photo area), recipe cards and featured recipes show
+  `components/ui/image-placeholder` in the photo's place, and the metadata and JSON-LD leave the image
+  out (a text-only `summary` Twitter card; Google needs a photo before it shows a recipe in its recipe
+  results).
 
 For a plain URL, such as an Open Graph image, use `urlForImage` or `socialImageUrl` from
 `shared/lib/image.ts`. They use `@sanity/image-url`, so the parameters are the CDN's real ones (`w`,
