@@ -1,0 +1,9 @@
+.credit {
+	margin: 0 0 var(--space-5);
+	font-size: var(--font-size-sm);
+	color: var(--text-muted);
+}
+
+.credit a {
+	color: var(--text);
+}

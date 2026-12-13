@@ -28,6 +28,7 @@ export type JsonLdRecipe = {
 	image?: string[];
 	description?: string;
 	author?: JsonLdPerson;
+	isBasedOn?: string;
 	datePublished?: string;
 	dateModified?: string;
 	prepTime?: string;
