@@ -16,6 +16,7 @@ export type RecipeJsonLdInput = Readonly<{
 	units: ReadonlyArray<Unit>;
 	/** Absolute canonical URL of the recipe page. */
 	url: string;
+	/** The site's author. A recipe with an original author (`source.author`) credits that person instead. */
 	author?: JsonLdPerson | undefined;
 	imageUrl: ImageUrlBuilder;
 }>;
@@ -35,6 +36,21 @@ const servesSingle = /^\d+$/;
 function clean(value: string | undefined | null): string | undefined {
 	const trimmed = value?.replace(/\s+/g, " ").trim();
 	return trimmed ? trimmed : undefined;
+}
+
+/** An absolute http(s) URL, or undefined for anything else. */
+function httpUrl(value: string | undefined): string | undefined {
+	const trimmed = clean(value);
+	if (!trimmed) {
+		return undefined;
+	}
+
+	try {
+		const parsed = new URL(trimmed);
+		return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -139,6 +155,8 @@ export function buildInstructions(
  * Times: totalTime and cookTime (bakeTime) come straight from the recipe. prepTime is the difference,
  * only when both are set and the bake time is shorter. Google wants prepTime and cookTime together,
  * so a lone bake time is still emitted as cookTime with totalTime.
+ *
+ * A recipe from someone else (`source`) names them as the author and links the original as isBasedOn.
  */
 export default function buildRecipeJsonLd({
 	recipe,
@@ -173,6 +191,9 @@ export default function buildRecipeJsonLd({
 	const instructions = buildInstructions(recipe.steps ?? [], url, imageUrl);
 	const description = clean(recipe.description);
 	const recipeYield = formatYield(recipe.serves);
+	const sourceAuthor = clean(recipe.source?.author);
+	const recipeAuthor: JsonLdPerson | undefined = sourceAuthor ? { "@type": "Person", name: sourceAuthor } : author;
+	const isBasedOn = httpUrl(recipe.source?.url);
 
 	return {
 		"@context": "https://schema.org",
@@ -183,7 +204,8 @@ export default function buildRecipeJsonLd({
 		mainEntityOfPage: url,
 		...(images.length > 0 ? { image: images } : {}),
 		...(description ? { description } : {}),
-		...(author ? { author } : {}),
+		...(recipeAuthor ? { author: recipeAuthor } : {}),
+		...(isBasedOn ? { isBasedOn } : {}),
 		...(recipe._createdAt ? { datePublished: recipe._createdAt } : {}),
 		...(recipe._updatedAt ? { dateModified: recipe._updatedAt } : {}),
 		...(prepTime ? { prepTime } : {}),

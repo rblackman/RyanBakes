@@ -49,7 +49,7 @@ Core principle:
 ├── packages/
 │   └── sanity-types/           generated sanity.types.ts (gitignored)
 ├── docs/                       content model and deployment guides
-└── .agents/ .claude/ .copilot/ vendored AI agent skills (see AGENTS.md)
+└── .agents/ .claude/           vendored AI agent skills (see AGENTS.md)
 ```
 
 The website imports through path aliases defined in `apps/website/tsconfig.json`: `@apps/*`,

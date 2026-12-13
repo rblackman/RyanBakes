@@ -199,6 +199,22 @@ describe("buildRecipeJsonLd", () => {
 		assert.equal(jsonLd?.description, "A thick, crispy-edged pan pizza.");
 	});
 
+	it("credits the original author and links the original recipe", () => {
+		const credited = build({
+			...fullRecipe,
+			source: { author: " Brian Lagerstrom ", url: "https://example.com/recipes/one-pot-lasagna/" },
+		});
+		assert.deepEqual(credited?.author, { "@type": "Person", name: "Brian Lagerstrom" });
+		assert.equal(credited?.isBasedOn, "https://example.com/recipes/one-pot-lasagna/");
+		assert.equal(jsonLd?.isBasedOn, undefined);
+	});
+
+	it("keeps the site author when the source has no author, and drops a bad link", () => {
+		const partial = build({ ...fullRecipe, source: { author: "  ", url: "javascript:alert(1)" } });
+		assert.deepEqual(partial?.author, { "@type": "Person", name: "Ryan Blackman" });
+		assert.equal(partial?.isBasedOn, undefined);
+	});
+
 	it("lists every named ingredient", () => {
 		assert.deepEqual(jsonLd?.recipeIngredient, [
 			"300 g Bread Flour",

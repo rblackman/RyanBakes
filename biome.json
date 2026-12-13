@@ -23,7 +23,6 @@
 			"!**/shared/shadcn/*.tsx",
 			"!**/.agents",
 			"!**/.claude",
-			"!**/.copilot",
 			"!**/skills-lock.json"
 		]
 	},

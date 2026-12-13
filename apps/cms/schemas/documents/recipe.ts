@@ -108,6 +108,31 @@ export default defineType({
 			validation: (Rule) => Rule.custom(validateServes).warning(),
 		}),
 		defineField({
+			name: "source",
+			title: "Original Recipe",
+			type: "object",
+			description:
+				"Fill this in when the recipe comes from someone else. The page credits them and links to the original.",
+			group: "recipe",
+			options: { collapsible: true, collapsed: true },
+			fields: [
+				defineField({
+					name: "author",
+					title: "Author",
+					type: "string",
+					description: "Who wrote the original recipe, e.g. Brian Lagerstrom.",
+					validation: (Rule) => Rule.required(),
+				}),
+				defineField({
+					name: "url",
+					title: "Link",
+					type: "url",
+					description: "The original recipe's web page.",
+					validation: (Rule) => Rule.uri({ scheme: ["http", "https"] }),
+				}),
+			],
+		}),
+		defineField({
 			name: "tags",
 			title: "Tags",
 			type: "array",
