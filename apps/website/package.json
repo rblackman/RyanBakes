@@ -38,7 +38,7 @@
 	},
 	"devDependencies": {
 		"@portabletext/types": "^4.0.3",
-		"@vercel/toolbar": "^0.2.8",
+		"@vercel/toolbar": "^0.2.9",
 		"dotenv": "^18.0.10",
 		"next-devtools-mcp": "^0.4.2"
 	}

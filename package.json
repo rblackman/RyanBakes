@@ -23,11 +23,11 @@
 		"@biomejs/biome": "2.6.10",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.6.3",
+		"lint-staged": "^17.7.0",
 		"tsx": "^4.23.15",
 		"typescript": "^7.0.2"
 	},

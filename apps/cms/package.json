@@ -27,6 +27,6 @@
 		"styled-components": "^6.7.0"
 	},
 	"devDependencies": {
-		"@sanity/cli": "^8.38.2"
+		"@sanity/cli": "^8.40.1"
 	}
 }
