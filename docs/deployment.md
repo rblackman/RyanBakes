@@ -56,11 +56,11 @@ deployment.
 
 | Workflow                     | Runs on                               | What it does |
 | ---------------------------- | ------------------------------------- | ------------ |
-| `ci.yml`                     | Every PR, pushes to `main`, manual    | **Verify** (typegen, `biome ci`, `tsc` for both apps, unit tests; same checks as `pnpm ci:verify`, no secrets needed), then **Build** (the Studio, then the website with `next build --analyze`; skipped for fork PRs; uploads a `bundle-analysis` artifact, see [Bundle analysis](#bundle-analysis)). Also **Dependency review** (PRs; fails on new high or critical vulnerabilities) and **Lint workflows** (actionlint). |
+| `ci.yml`                     | Every PR, pushes to `main`, manual    | **Verify** (typegen, `biome ci`, `tsc` for both apps, unit tests; same checks as `pnpm ci:verify`, no secrets needed), then **Build** (the Studio, then the website with `next build --analyze`; skipped for fork PRs; uploads a `bundle-analysis` artifact, see [Bundle analysis](#bundle-analysis)), and on PRs **Publish bundle report** puts a per-route table on the PR's Artifacts tab. Also **Dependency review** (PRs; fails on new high or critical vulnerabilities) and **Lint workflows** (actionlint). |
 | `pr-title.yml`               | PRs (opened, edited, updated)         | Runs commitlint on the PR title (`.github/commitlint-pr-title.config.mjs`: repo rules, no default ignores), because squash merges use it as the commit message. Skips bot PRs. |
 | `codeql.yml`                 | PRs, pushes to `main`, weekly, manual | CodeQL (`security-extended`) for JavaScript/TypeScript and for the workflows themselves |
-| `lighthouse.yml`             | PRs (not forks), manual               | Builds the website, serves it with `next start` and runs Lighthouse CI five times each on `/`, `/tags` and a recipe page, mobile then desktop. Budgets in `lighthouserc.json`. Not required yet; see [Lighthouse](#lighthouse). |
-| `pr-screenshots.yml`         | PRs (not forks or Dependabot)         | Builds the website, serves it with `next start` and captures `/`, a recipe page, `/tags` and `/about` at desktop and phone widths, then posts them in one PR comment that later pushes update. Not required; see [PR screenshots](#pr-screenshots). |
+| `lighthouse.yml`             | PRs (not forks), manual               | Builds the website, serves it with `next start` and runs Lighthouse CI five times each on `/`, `/tags` and a recipe page, mobile then desktop. Budgets in `lighthouserc.json`. Also publishes the score tables on the PR's Artifacts tab. Not required yet; see [Lighthouse](#lighthouse). |
+| `pr-screenshots.yml`         | PRs (not forks or Dependabot)         | Builds the website, serves it with `next start` and captures `/`, a recipe page, `/tags` and `/about` at desktop and phone widths, then posts them in one PR comment that later pushes update and on the PR's Artifacts tab. Not required; see [PR screenshots](#pr-screenshots). |
 | `dependabot-autoapprove.yml` | Dependabot PRs                        | Turns on squash auto-merge for single-commit patch and minor updates; the rest wait for a person |
 | `deploy-cms.yml`             | Pushes to `main` that touch the Studio, manual | Builds and deploys the Studio and its schema |
 
@@ -68,12 +68,41 @@ deployment.
 tsc)** and **Build (non-fork PRs + main)** checks, and a skipped workflow would leave them pending.
 Rename those jobs only together with the ruleset.
 
+### PR artifacts
+
+Three reports also appear on each pull request's **Artifacts** tab, a GitHub public preview
+(turn on **Pull Request Artifacts** under Feature preview in your GitHub profile menu to see the tab):
+
+| Artifact           | Published by                                           | Format |
+| ------------------ | ------------------------------------------------------ | ------ |
+| `Bundle report`    | `ci.yml`, **Publish bundle report (PR artifact)**     | Markdown table of each route's client JavaScript, compared with the latest successful `main` build |
+| `Lighthouse`       | `lighthouse.yml`, **Publish Lighthouse summary (PR artifact)** | Markdown: budget result and the score tables from the job summary, mobile and desktop |
+| `Page screenshots` | `pr-screenshots.yml`, **Post screenshots to the PR**   | Markdown with the screenshots as GitHub image attachments |
+
+- **How:** `PUT /repos/{owner}/{repo}/pulls/{number}/artifacts/{name}` with the workflow's own
+  token (`.github/scripts/publish-pr-artifact.sh`), and the pinned `gh-pr-artifact` CLI extension
+  for the screenshots, because only it can upload image attachments. Each push saves a new version
+  of the same artifact, tied to the commit that was checked.
+- **Permissions:** publishing needs `pull-requests: write`, and image attachments also need
+  `contents: write`. Only jobs that run no site code get those; they read files the read-only jobs
+  uploaded. Fork and Dependabot PRs are skipped (no write token).
+- **Why Markdown, not HTML:** the analyzer UI and Lighthouse's HTML reports both draw themselves
+  with JavaScript (the analyzer also fetches its data from separate files). GitHub doesn't document
+  whether HTML artifacts run scripts, and its own example report uses only CSS, so those stay
+  workflow artifacts and the PR artifacts link to the run.
+- **While it's a preview:** a failed publish only warns, and the job summaries, workflow artifacts
+  and the screenshots comment keep working as before. Screenshot attachments can't be deleted and
+  aren't removed when the PR closes, unlike the `pr-screenshots` branch.
+- **Pinned tool:** `PR_ARTIFACT_VERSION` in `pr-screenshots.yml`. Dependabot doesn't track `gh`
+  extensions, so bump it by hand.
+
 ### Lighthouse
 
 - **Where to look:** the job summary of the **Lighthouse (performance + accessibility)** check shows
   the median scores per page, every accessibility, best-practices or SEO audit that didn't pass, and
   what each page's largest contentful paint waited for. Full HTML reports are in the run's
-  `lighthouse-reports` artifact (kept 14 days).
+  `lighthouse-reports` artifact (kept 14 days). The same tables are the PR's `Lighthouse` artifact
+  (see [PR artifacts](#pr-artifacts)).
 - **Budgets** (`lighthouserc.json`, median of five runs): performance below 0.85 or accessibility
   below 1.0 fails the job; best practices and SEO below 0.95 only warn.
 - **What it audits:** a local production build, not the Vercel preview, because previews sit behind
@@ -103,13 +132,18 @@ Local composite actions:
   `npx serve bundle-analysis`, and open the URL it prints. The UI fetches its data, so opening the
   HTML file straight from disk doesn't work. Locally, `pnpm --filter website exec next analyze`
   builds and opens the same view.
+- **On the PR:** the `Bundle report` artifact lists each route's client JavaScript (compressed and
+  uncompressed) and the change from `main`, read from the analyzer's `data/route-summaries.json`.
+  That file is Next.js's internal analyzer data, so if an upgrade changes its shape the report says
+  it couldn't read it rather than failing the build.
 
 ### PR screenshots
 
 - **Where to look:** a comment on the pull request from `github-actions[bot]`, headed "Page
   screenshots". It shows the first screen of the home page, a recipe page, `/tags` and `/about` at
   desktop (1280 px) and phone (390 px, 2x) widths; select a picture for the full page. Each push
-  replaces the pictures in the same comment.
+  replaces the pictures in the same comment. The PR's `Page screenshots` artifact has the same
+  pictures (see [PR artifacts](#pr-artifacts)).
 - **What it captures:** a local production build of the PR, not the Vercel preview, for the same
   reason as Lighthouse: previews sit behind Vercel Authentication. It picks the recipe the same way
   as Lighthouse (`PREFERRED_RECIPE`, else the first prerendered recipe).

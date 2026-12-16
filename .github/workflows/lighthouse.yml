@@ -3,7 +3,8 @@ name: Lighthouse
 # Builds the website with this PR's code, serves it with `next start` on the
 # runner, and audits the home page, one recipe page and /tags with Lighthouse
 # CI, on mobile and desktop settings. Scores land in the job summary and the
-# HTML reports in the "lighthouse-reports" artifact.
+# HTML reports in the "lighthouse-reports" artifact. The publish job also puts
+# the score tables on the PR's Artifacts tab (a GitHub preview).
 #
 # It audits a local production build instead of the Vercel preview because
 # previews sit behind Vercel Authentication. Budgets live in lighthouserc.json.
@@ -110,7 +111,7 @@ jobs:
           done
           lhci collect --config=lighthouserc.json "${args[@]}"
           lhci upload --config=lighthouserc.json --outputDir=.lighthouseci/reports/mobile
-          node .github/scripts/lighthouse-summary.mjs .lighthouseci/reports/mobile "Mobile"
+          node .github/scripts/lighthouse-summary.mjs .lighthouseci/reports/mobile "Mobile" > .lighthouseci/summary-mobile.md
 
       - name: Check budgets (mobile)
         id: assert-mobile
@@ -129,12 +130,59 @@ jobs:
           done
           lhci collect --config=lighthouserc.json --settings.preset=desktop "${args[@]}"
           lhci upload --config=lighthouserc.json --outputDir=.lighthouseci/reports/desktop
-          node .github/scripts/lighthouse-summary.mjs .lighthouseci/reports/desktop "Desktop"
+          node .github/scripts/lighthouse-summary.mjs .lighthouseci/reports/desktop "Desktop" > .lighthouseci/summary-desktop.md
 
       - name: Check budgets (desktop)
         id: assert-desktop
         continue-on-error: true
         run: lhci assert --config=lighthouserc.json
+
+      # The same tables as the job summary, as one Markdown file that the publish job below puts
+      # on the PR's Artifacts tab. The HTML reports stay in the workflow artifact: they draw
+      # themselves with JavaScript, which a pull request artifact can't be counted on to run.
+      - name: Write the Lighthouse PR artifact
+        if: ${{ always() }}
+        env:
+          MOBILE_OUTCOME: ${{ steps.assert-mobile.outcome }}
+          DESKTOP_OUTCOME: ${{ steps.assert-desktop.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ ! -s .lighthouseci/summary-mobile.md ] && [ ! -s .lighthouseci/summary-desktop.md ]; then
+            echo "No audit ran, so there's no summary to publish."
+            exit 0
+          fi
+          out=.lighthouseci/pr-artifact/lighthouse.md
+          mkdir -p "$(dirname "$out")"
+          budget() {
+            case "$1" in
+              success) echo "met" ;;
+              failure) echo "**missed**" ;;
+              *) echo "not checked" ;;
+            esac
+          }
+          {
+            echo "# Lighthouse"
+            echo
+            echo "Production build of this commit, served on the runner, five runs per page. Budgets (performance 85, accessibility 100): mobile $(budget "$MOBILE_OUTCOME"), desktop $(budget "$DESKTOP_OUTCOME")."
+            echo
+            for form in mobile desktop; do
+              if [ -s ".lighthouseci/summary-${form}.md" ]; then
+                cat ".lighthouseci/summary-${form}.md"
+                echo
+              fi
+            done
+            echo "Full HTML reports are in this run's \`lighthouse-reports\` workflow artifact: [workflow run](${RUN_URL})."
+          } > "$out"
+
+      - name: Upload the Lighthouse PR artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-pr-artifact
+          path: .lighthouseci/pr-artifact
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Upload reports
         if: ${{ always() }}
@@ -150,3 +198,47 @@ jobs:
         run: |
           echo "::error title=Lighthouse budget missed::See the 'Check budgets' steps and the job summary for which page and category fell short."
           exit 1
+
+  publish:
+    name: Publish Lighthouse summary (PR artifact)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: lighthouse
+
+    # Puts the score tables on the PR's Artifacts tab (GitHub preview), even when a budget was
+    # missed. It runs no site code, only .github/scripts/publish-pr-artifact.sh, so it can hold a
+    # write token. Dependabot PRs get a read-only token, so they're skipped. Not a required check.
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && needs.lighthouse.result != 'skipped'
+      && github.event.pull_request.user.login != 'dependabot[bot]' }}
+
+    permissions:
+      contents: read
+      pull-requests: write # publish the pull request artifact
+
+    steps:
+      - name: Checkout the publish script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      # Missing when the build or page pick failed before any audit ran; nothing to publish then.
+      - name: Download the Lighthouse summary
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: lighthouse-pr-artifact
+          path: ${{ runner.temp }}/lighthouse
+
+      - name: Publish to the PR's Artifacts tab
+        if: ${{ steps.download.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/publish-pr-artifact.sh "Lighthouse" "${RUNNER_TEMP}/lighthouse/lighthouse.md"
