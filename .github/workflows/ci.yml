@@ -114,6 +114,87 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  bundle-report:
+    name: Publish bundle report (PR artifact)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+
+    # Turns the analyzer data into a per-route table, compared with the latest successful build
+    # on main, and publishes it on the PR's Artifacts tab (GitHub preview). It runs no site code,
+    # only the scripts in .github/scripts, so it can hold a write token. Dependabot PRs get a
+    # read-only token, so they're skipped. Not a required check.
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.fork == false
+      && github.event.pull_request.user.login != 'dependabot[bot]' }}
+
+    permissions:
+      actions: read # download main's bundle-analysis artifact
+      contents: read
+      pull-requests: write # publish the pull request artifact
+
+    steps:
+      - name: Checkout the report scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Download this build's bundle analysis
+        uses: actions/download-artifact@v8
+        with:
+          name: bundle-analysis
+          path: ${{ runner.temp }}/bundle/current
+
+      - name: Find the latest successful build on main
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')"
+          echo "Baseline run: ${run_id:-none}"
+          echo "run-id=${run_id}" >> "$GITHUB_OUTPUT"
+
+      # The artifact is kept 14 days, so a quiet main can leave no baseline; the report says so.
+      - name: Download main's bundle analysis
+        if: ${{ steps.baseline.outputs.run-id != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bundle-analysis
+          path: ${{ runner.temp }}/bundle/main
+          run-id: ${{ steps.baseline.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Write the bundle report
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          baseline=""
+          if [ -d "${RUNNER_TEMP}/bundle/main/data" ]; then
+            baseline="${RUNNER_TEMP}/bundle/main"
+          fi
+          node .github/scripts/bundle-report.mjs "${RUNNER_TEMP}/bundle/current" "$baseline" "$RUN_URL" \
+            > "${RUNNER_TEMP}/bundle-report.md"
+          cat "${RUNNER_TEMP}/bundle-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to the PR's Artifacts tab
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/publish-pr-artifact.sh "Bundle report" "${RUNNER_TEMP}/bundle-report.md"
+
   dependency-review:
     name: Dependency review
     runs-on: ubuntu-latest
