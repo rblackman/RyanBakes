@@ -81,7 +81,7 @@ if (!current || current.size === 0) {
 	);
 } else {
 	lines.push(
-		"Client JavaScript each route loads, from `next build --analyze` on this commit. Compressed is roughly what a browser downloads.",
+		"Client JavaScript each route loads, from `next build --analyze` on this commit. Sizes are the analyzer's own figures for everything the route loads, shared chunks included.",
 		"",
 	);
 	if (baseline) {
@@ -100,8 +100,12 @@ if (!current || current.size === 0) {
 		);
 	}
 
+	// Route handlers, metadata files and the like load no client JavaScript; list them once instead
+	// of as rows of zeros, unless they gained some.
+	const isEmpty = (route) => current.get(route)?.size === 0 && (baseline?.get(route)?.size ?? 0) === 0;
 	const routes = [...current.keys()].sort();
-	for (const route of routes) {
+	const emptyRoutes = routes.filter(isEmpty);
+	for (const route of routes.filter((candidate) => !isEmpty(candidate))) {
 		const now = current.get(route);
 		if (baseline) {
 			const before = baseline.get(route);
@@ -114,6 +118,9 @@ if (!current || current.size === 0) {
 		}
 	}
 
+	if (emptyRoutes.length > 0) {
+		lines.push("", `No client JavaScript: ${emptyRoutes.map(code).join(", ")}.`);
+	}
 	if (baseline) {
 		const removed = [...baseline.keys()].filter((route) => !current.has(route)).sort();
 		if (removed.length > 0) {
