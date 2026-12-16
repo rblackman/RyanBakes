@@ -4,6 +4,8 @@ name: PR screenshots
 # the home page, one recipe page, /tags and /about at desktop and phone widths with Playwright
 # (first screen and full page). The images go to the `pr-screenshots` branch and one PR comment
 # shows them; later pushes update that comment in place. Closing the PR removes its images.
+# The publish job also puts them on the PR's Artifacts tab (a GitHub preview) as the "Page
+# screenshots" artifact. Those copies are GitHub attachments, which closing the PR doesn't remove.
 #
 # Like the Lighthouse workflow, it captures a local production build instead of the Vercel
 # preview, because previews sit behind Vercel Authentication. It uses the same Sanity data, so
@@ -30,6 +32,8 @@ env:
   PREFERRED_RECIPE: "/recipe/whipped-vanilla-honey-butter"
   SCREENSHOTS_BRANCH: "pr-screenshots"
   NODE_VERSION: "26"
+  # gh-pr-artifact CLI extension, pinned; bump by hand (Dependabot doesn't track gh extensions).
+  PR_ARTIFACT_VERSION: "v0.5.1"
 
 jobs:
   capture:
@@ -196,6 +200,52 @@ jobs:
             gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
               -F "body=@${RUNNER_TEMP}/comment.md" > /dev/null
             echo "Posted a new comment."
+          fi
+
+      # The same screenshots on the PR's Artifacts tab (GitHub preview), as a Markdown artifact
+      # whose images are uploaded as GitHub attachments. Attachment uploads from Actions need
+      # contents: write and pull-requests: write, which this job already has. The comment above
+      # stays as the fallback while the feature is in preview, so a failure here only warns.
+      - name: Install the gh-pr-artifact extension
+        id: pr-artifact-cli
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh extension install github/gh-pr-artifact --pin "$PR_ARTIFACT_VERSION"
+
+      - name: Write the screenshots PR artifact
+        id: pr-artifact-write
+        if: ${{ steps.pr-artifact-cli.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node .github/screenshots/artifact.ts "${RUNNER_TEMP}/screenshots" \
+            "${RUNNER_TEMP}/screenshots/page-screenshots.md" "${RUNNER_TEMP}/attachments.txt"
+
+      - name: Publish to the PR's Artifacts tab
+        if: ${{ steps.pr-artifact-write.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r file; do
+            if [ -n "$file" ]; then
+              args+=(--attach "${RUNNER_TEMP}/screenshots/${file}")
+            fi
+          done < "${RUNNER_TEMP}/attachments.txt"
+          # Each push uploads its images again: GitHub attachments can't be deleted, and the
+          # artifact's earlier versions keep pointing at the earlier images.
+          if ! gh pr-artifact publish "$PR_NUMBER" -R "$GITHUB_REPOSITORY" \
+            --name "Page screenshots" --commit "$HEAD_SHA" \
+            --body-file "${RUNNER_TEMP}/screenshots/page-screenshots.md" "${args[@]}"; then
+            echo "::warning title=PR artifact not published::Could not publish the screenshots as a pull request artifact; the PR comment still has them."
+            exit 1
           fi
 
   cleanup:
