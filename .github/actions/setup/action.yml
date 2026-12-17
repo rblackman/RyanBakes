@@ -9,7 +9,7 @@ inputs:
   corepack-version:
     description: "Corepack version to install. Node 25 and later no longer ship Corepack."
     required: false
-    default: "0.36.0"
+    default: "0.37.0"
 
 runs:
   using: "composite"

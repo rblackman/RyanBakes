@@ -17,16 +17,16 @@
 		"preview:bypass:remove": "sanity exec scripts/set-vercel-protection-bypass.ts --with-user-token -- --remove"
 	},
 	"dependencies": {
-		"@sanity/dashboard": "^6.0.24",
-		"@sanity/ui": "^4.4.14",
-		"@sanity/vision": "^6.27.0",
+		"@sanity/dashboard": "^7.0.1",
+		"@sanity/ui": "^4.4.16",
+		"@sanity/vision": "^7.1.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"react-icons": "^5.7.0",
-		"sanity": "^6.27.0",
+		"sanity": "^7.1.0",
 		"styled-components": "^6.7.0"
 	},
 	"devDependencies": {
-		"@sanity/cli": "^8.40.1"
+		"@sanity/cli": "^8.42.0"
 	}
 }
