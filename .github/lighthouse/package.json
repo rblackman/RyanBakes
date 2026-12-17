@@ -3,6 +3,6 @@
 	"private": true,
 	"description": "Pins Lighthouse CI and its dependencies for .github/workflows/lighthouse.yml. Install with npm ci.",
 	"devDependencies": {
-		"@lhci/cli": "0.16.1"
+		"@lhci/cli": "0.17.0"
 	}
 }
