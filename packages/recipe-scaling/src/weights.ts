@@ -16,6 +16,23 @@ const cupsPerUnit: ReadonlyArray<Readonly<{ words: ReadonlyArray<string>; cups: 
 	{ words: ["quart", "quarts", "qt"], cups: 4 },
 ];
 
+// Weights aren't measures to weigh: "100 g" weighing 100 g says nothing per cup or per item.
+const massWords = new Set([
+	"g",
+	"gram",
+	"grams",
+	"kg",
+	"kilogram",
+	"kilograms",
+	"oz",
+	"ounce",
+	"ounces",
+	"lb",
+	"lbs",
+	"pound",
+	"pounds",
+]);
+
 // A leading amount ("1", "1/2", "1 1/4", "2.5") and the words after it.
 // Whitespace is collapsed to single spaces first, so one space separates them.
 const measurePattern = /^(\d+ \d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?) (\S.*)$/;
@@ -28,13 +45,15 @@ export type Measure =
 
 /**
  * Reads a chart's volume column. "8 tablespoons (1/2 cup)" is 1/2 cup, "1 large" is a count of 1.
- * Anything that is neither a US volume nor a plain count, like "1 sheet" with no number of items it
- * stands for, is read as a count; text with no leading number gives undefined.
+ * Words other than a US volume are read as a count ("6 crackers"). Text with no leading number, a
+ * weight ("100 g"), a range ("2 to 3 cups") or a compound measure ("1 cup plus 2 tablespoons") gives
+ * undefined.
  */
 export function parseMeasure(text: string | undefined): Measure | undefined {
 	const cleaned = (text ?? "").replace(/\s+/g, " ").trim();
 	// The words before any parentheses say what was measured; "(about 2 cups)" only explains it.
-	const lead = cleaned.replace(/\s*\(.*$/, "").trim();
+	const paren = cleaned.indexOf("(");
+	const lead = (paren === -1 ? cleaned : cleaned.slice(0, paren)).trim();
 	const match = measurePattern.exec(lead);
 	if (!match) {
 		return undefined;
@@ -42,13 +61,21 @@ export function parseMeasure(text: string | undefined): Measure | undefined {
 	const [, amountText, wordsText] = match;
 	const amount = amountText === undefined ? undefined : parseQuantity(amountText);
 	const words = (wordsText ?? "").toLowerCase().trim();
-	if (amount === undefined || amount <= 0 || words.length === 0) {
+	// A second number means a compound measure ("1 cup plus 2 tablespoons") or a range ("2 to 3 cups"),
+	// which one figure can't stand for.
+	if (amount === undefined || amount <= 0 || words.length === 0 || /\d/.test(words)) {
 		return undefined;
 	}
+	// "cup, packed" and "cup sifted" are still cups.
+	const unitWords = (words.split(",")[0] ?? "").trim();
 	for (const unit of cupsPerUnit) {
-		if (unit.words.some((word) => words === word || words.startsWith(`${word} `))) {
+		if (unit.words.some((word) => unitWords === word || unitWords.startsWith(`${word} `))) {
 			return { kind: "volume", cups: amount * unit.cups };
 		}
+	}
+	const firstWord = unitWords.split(" ")[0] ?? "";
+	if (massWords.has(firstWord)) {
+		return undefined;
 	}
 	return { kind: "count", count: amount, label: words };
 }

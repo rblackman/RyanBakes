@@ -156,7 +156,14 @@ function gramsPerUnit(unit: ScalingUnit | undefined): number | undefined {
 }
 
 /** What an ingredient converts with: its own grams per cup or grams each, or its shared weight's. */
-type Conversion = Readonly<{ gramsPerCup?: number | undefined; gramsEach?: number | undefined; approximate: boolean }>;
+type Conversion = Readonly<{
+	gramsPerCup?: number | undefined;
+	gramsEach?: number | undefined;
+	/** Grams per cup came from a shared weight whose source gave a range. */
+	perCupApproximate: boolean;
+	/** Grams each came from a shared weight whose source gave a range. */
+	eachApproximate: boolean;
+}>;
 
 /**
  * The line's own grams per cup and grams each come first; anything it leaves empty comes from the
@@ -173,13 +180,13 @@ function conversionFor(ingredient: ScalingIngredient, weights: ReadonlyMap<strin
 		typeof shared.gramsMin === "number" &&
 		typeof shared.gramsMax === "number" &&
 		shared.gramsMax > shared.gramsMin;
-	const usesShared =
-		(ownPerCup === undefined && positive(shared?.gramsPerCup) !== undefined) ||
-		(ownEach === undefined && positive(shared?.gramsEach) !== undefined);
+	const sharedPerCup = ownPerCup === undefined ? positive(shared?.gramsPerCup) : undefined;
+	const sharedEach = ownEach === undefined ? positive(shared?.gramsEach) : undefined;
 	return {
-		gramsPerCup: ownPerCup ?? positive(shared?.gramsPerCup),
-		gramsEach: ownEach ?? positive(shared?.gramsEach),
-		approximate: usesShared && sharedRange,
+		gramsPerCup: ownPerCup ?? sharedPerCup,
+		gramsEach: ownEach ?? sharedEach,
+		perCupApproximate: sharedPerCup !== undefined && sharedRange,
+		eachApproximate: sharedEach !== undefined && sharedRange,
 	};
 }
 
@@ -187,19 +194,21 @@ function weightsById(weights: ReadonlyArray<ScalingWeight>): Map<string, Scaling
 	return new Map(weights.map((weight) => [weight._id.replace(/^drafts\./, ""), weight]));
 }
 
+type Grams = Readonly<{ grams: number; approximate: boolean }>;
+
 /** An amount's weight in grams, or undefined when the unit and ingredient don't say enough. */
-function toGrams(value: number, unit: ScalingUnit | undefined, conversion: Conversion): number | undefined {
+function toGrams(value: number, unit: ScalingUnit | undefined, conversion: Conversion): Grams | undefined {
 	const perUnit = gramsPerUnit(unit);
 	if (perUnit !== undefined) {
-		return value * perUnit;
+		return { grams: value * perUnit, approximate: false };
 	}
 	const perCup = conversion.gramsPerCup;
 	if (unit?.kind === "volume" && perCup !== undefined && typeof unit.milliliters === "number") {
-		return ((value * unit.milliliters) / cupMilliliters) * perCup;
+		return { grams: ((value * unit.milliliters) / cupMilliliters) * perCup, approximate: conversion.perCupApproximate };
 	}
 	const each = conversion.gramsEach;
 	if (unit?.kind === "count" && each !== undefined) {
-		return value * each;
+		return { grams: value * each, approximate: conversion.eachApproximate };
 	}
 	return undefined;
 }
@@ -281,24 +290,28 @@ function alternatesFor(
 	if (unit?.noCount === true || values.length === 0) {
 		return undefined;
 	}
-	const grams = values.map((value) => toGrams(value, unit, conversion));
+	const weighed = values.map((value) => toGrams(value, unit, conversion));
+	if (!weighed.every((part): part is Grams => part !== undefined)) {
+		return undefined;
+	}
+	const grams = weighed.map((part) => part.grams);
 	// A range may start at zero ("0-1 cup"), but something has to weigh more than nothing.
-	if (
-		!grams.every((value): value is number => value !== undefined && value >= 0) ||
-		!grams.some((value) => value > 0)
-	) {
+	if (!grams.every((value) => value >= 0) || !grams.some((value) => value > 0)) {
 		return undefined;
 	}
 
 	const alternates: Partial<Record<UnitSystem, ScaledLine>> = {};
-	const byUnit = gramsPerUnit(unit);
-	if (byUnit !== 1) {
+	if (gramsPerUnit(unit) !== 1) {
 		// Weights convert exactly; only a shared weight's range makes grams approximate.
-		alternates.grams = gramsLine(grams, units, byUnit === undefined && conversion.approximate);
+		alternates.grams = gramsLine(
+			grams,
+			units,
+			weighed.some((part) => part.approximate),
+		);
 	}
 	const perCup = conversion.gramsPerCup;
 	if (unit?.kind === "weight" && perCup !== undefined) {
-		const volume = volumeLine(grams, perCup, rungs, conversion.approximate);
+		const volume = volumeLine(grams, perCup, rungs, conversion.perCupApproximate);
 		if (volume) {
 			alternates.volume = volume;
 		}

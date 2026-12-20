@@ -11,6 +11,13 @@ describe("parseMeasure", () => {
 		assert.deepEqual(parseMeasure("1 1/4 cups"), { kind: "volume", cups: 1.25 });
 	});
 
+	it("rejects compound measures and ranges, and keeps qualifiers", () => {
+		assert.equal(parseMeasure("1 cup plus 2 tablespoons"), undefined);
+		assert.equal(parseMeasure("2 to 3 cups"), undefined);
+		assert.deepEqual(parseMeasure("1 cup, packed"), { kind: "volume", cups: 1 });
+		assert.deepEqual(parseMeasure("1 cup sifted"), { kind: "volume", cups: 1 });
+	});
+
 	it("goes by the words before any parentheses", () => {
 		assert.deepEqual(parseMeasure("8 tablespoons (1/2 cup)"), { kind: "volume", cups: 0.5 });
 		assert.deepEqual(parseMeasure("1 cup (6 to 7 crackers)"), { kind: "volume", cups: 1 });
@@ -20,6 +27,8 @@ describe("parseMeasure", () => {
 		assert.deepEqual(parseMeasure("1 large"), { kind: "count", count: 1, label: "large" });
 		assert.deepEqual(parseMeasure("2 sticks"), { kind: "count", count: 2, label: "sticks" });
 		assert.equal(parseMeasure("a pinch"), undefined);
+		assert.equal(parseMeasure("100 g"), undefined);
+		assert.equal(parseMeasure("4 ounces"), undefined);
 		assert.equal(parseMeasure(""), undefined);
 	});
 });

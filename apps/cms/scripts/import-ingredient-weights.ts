@@ -41,16 +41,16 @@ type SourceFile = Readonly<{
 
 type Existing = {
 	_id: string;
-	name?: string;
-	volume?: string;
-	gramsMin?: number;
-	gramsMax?: number;
-	gramsPerCup?: number;
-	gramsEach?: number;
-	eachLabel?: string;
-	keepOnImport?: boolean;
-	aliases?: string[];
-	source?: { name?: string; url?: string; importedAt?: string };
+	name?: string | null;
+	volume?: string | null;
+	gramsMin?: number | null;
+	gramsMax?: number | null;
+	gramsPerCup?: number | null;
+	gramsEach?: number | null;
+	eachLabel?: string | null;
+	keepOnImport?: boolean | null;
+	aliases?: string[] | null;
+	source?: { name?: string | null; url?: string | null; importedAt?: string | null } | null;
 };
 
 type Planned = Readonly<{
@@ -73,8 +73,8 @@ function slugify(text: string): string {
 		.replace(/[\u0300-\u036f]/g, "")
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 80);
+		.slice(0, 80)
+		.replace(/^-|-$/g, "");
 }
 
 function fileArguments(argv: ReadonlyArray<string>): string[] {
@@ -89,24 +89,36 @@ function fileArguments(argv: ReadonlyArray<string>): string[] {
 }
 
 function eachLabelFrom(volume: string): string | undefined {
-	const words = volume
-		.replace(/\s*\(.*$/, "")
-		.replace(/^[\d\s./]+/, "")
+	const paren = volume.indexOf("(");
+	const lead = (paren === -1 ? volume : volume.slice(0, paren)).trim();
+	// Drop the leading amount: "1 large" -> "large", "1 1/2 sticks" -> "sticks".
+	const words = lead
+		.split(" ")
+		.filter((part) => !/^[\d./]+$/.test(part))
+		.join(" ")
 		.trim();
 	return words.length > 0 ? words : undefined;
 }
 
-/** True when an import would change something the reader of the Studio would notice. */
+// GROQ returns null for a missing field; the plan uses undefined.
+function value<T>(field: T | null | undefined): T | undefined {
+	return field ?? undefined;
+}
+
+/** True when an import would change something, so unchanged rows keep their import date. */
 function differs(existing: Existing, planned: Planned): boolean {
+	const aliases = new Set(existing.aliases ?? []);
 	return (
-		existing.name !== planned.name ||
-		existing.volume !== planned.volume ||
-		existing.gramsMin !== planned.gramsMin ||
-		existing.gramsMax !== planned.gramsMax ||
-		existing.gramsPerCup !== planned.gramsPerCup ||
-		existing.gramsEach !== planned.gramsEach ||
-		existing.source?.name !== planned.source.name ||
-		existing.source?.url !== planned.source.url
+		value(existing.name) !== planned.name ||
+		value(existing.volume) !== planned.volume ||
+		value(existing.gramsMin) !== planned.gramsMin ||
+		value(existing.gramsMax) !== planned.gramsMax ||
+		value(existing.gramsPerCup) !== planned.gramsPerCup ||
+		value(existing.gramsEach) !== planned.gramsEach ||
+		value(existing.eachLabel) !== planned.eachLabel ||
+		value(existing.source?.name) !== planned.source.name ||
+		value(existing.source?.url) !== planned.source.url ||
+		planned.aliases.some((alias) => !aliases.has(alias))
 	);
 }
 
@@ -146,7 +158,9 @@ async function main() {
 				skipped.push(`${name ?? "(no name)"}: "${volume}" = "${row.grams ?? ""}" (${sourceName})`);
 				continue;
 			}
-			const id = `ingredientWeight-${slugify(sourceName)}-${slugify(name)}`;
+			// slugify never leaves "--", so the double hyphen keeps source and name apart: "a-b" + "c" and
+			// "a" + "b-c" get different ids.
+			const id = `ingredientWeight-${slugify(sourceName)}--${slugify(name)}`;
 			if (planned.has(id)) {
 				duplicates.push(`${name} (${sourceName})`);
 				continue;
@@ -183,6 +197,7 @@ async function main() {
 	const created: Planned[] = [];
 	const updated: Planned[] = [];
 	const kept: string[] = [];
+	const drafted: string[] = [];
 	let unchanged = 0;
 
 	for (const row of planned.values()) {
@@ -190,6 +205,9 @@ async function main() {
 		const draft = byId.get(`drafts.${row._id}`);
 		if (current?.keepOnImport || draft?.keepOnImport) {
 			kept.push(row.name);
+		} else if (draft) {
+			// Publishing that draft later would undo the import, so leave it for you to publish or discard.
+			drafted.push(row.name);
 		} else if (!current) {
 			created.push(row);
 		} else if (differs(current, row)) {
@@ -218,6 +236,11 @@ async function main() {
 	}
 	if (skipped.length > 0) {
 		console.log(`\nSkipped, no conversion (${skipped.length}):\n  ${skipped.join("\n  ")}`);
+	}
+	if (drafted.length > 0) {
+		console.log(
+			`\nSkipped, unpublished edits in the Studio (${drafted.length}); publish or discard them, then import again:\n  ${drafted.join("\n  ")}`,
+		);
 	}
 	if (duplicates.length > 0) {
 		console.log(`\nSkipped, same name twice in one source (${duplicates.length}):\n  ${duplicates.join("\n  ")}`);

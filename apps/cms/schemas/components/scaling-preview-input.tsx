@@ -19,6 +19,8 @@ import { type ObjectInputProps, useClient, useFormValue } from "sanity";
 // The drafts perspective needs API version 2025-02-19 or later.
 const apiVersion = "2025-02-19";
 const unitsQuery = `*[_type == "unit"]{_id, name, abbreviation, display, noUnit, noCount, kind, milliliters, grams, rounding}`;
+// How long to wait after the last edit to a unit, pan or weight before loading them again.
+const reloadDelayMs = 750;
 const weightsQuery = `*[_type == "ingredientWeight"]{_id, name, gramsPerCup, gramsEach, gramsMin, gramsMax}`;
 const vesselsQuery = `*[_type == "vessel"]{_id, name, slug, shape, diameter, bottomDiameter, length, width, bottomLength, bottomWidth, depth, capacity, maxFill, owned}`;
 
@@ -50,10 +52,21 @@ function useLookups(): LookupState {
 			return;
 		}
 		setFollowing(true);
+		// An import changes hundreds of weights at once; load again once the burst has settled.
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		const subscription = client
 			.listen(`*[_type in ["unit", "vessel", "ingredientWeight"]]`, {}, { includeResult: false, visibility: "query" })
-			.subscribe({ next: () => setRound((value) => value + 1), error: () => setFollowing(false) });
-		return () => subscription.unsubscribe();
+			.subscribe({
+				next: () => {
+					clearTimeout(timer);
+					timer = setTimeout(() => setRound((value) => value + 1), reloadDelayMs);
+				},
+				error: () => setFollowing(false),
+			});
+		return () => {
+			clearTimeout(timer);
+			subscription.unsubscribe();
+		};
 	}, [client, listenRound]);
 
 	useEffect(() => {

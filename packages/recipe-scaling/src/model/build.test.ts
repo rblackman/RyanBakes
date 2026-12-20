@@ -349,6 +349,18 @@ describe("unit conversions", () => {
 		assert.equal(conversions.m, undefined);
 	});
 
+	it("marks only the factor that came from a range as approximate", () => {
+		const weights = [{ _id: "w-mixed", gramsEach: 32, gramsMin: 30, gramsMax: 35 }];
+		const own = ingredient("o", {
+			amount: "1",
+			unit: ref("cup"),
+			scaling: { weight: ref("w-mixed"), gramsPerCup: 200 },
+		});
+		const conversions = unitConversions({ ingredients: [own] }, all, weights);
+		assert.equal(conversions.o?.grams?.amount, "200");
+		assert.equal(conversions.o?.grams?.approximate, false);
+	});
+
 	it("converts both ends of a range", () => {
 		const water = ingredient("water", { amount: "1-2", unit: ref("cup"), scaling: { gramsPerCup: 236 } });
 		assert.equal(unitConversions({ ingredients: [water] }, all).water?.grams?.amount, "236-472");
