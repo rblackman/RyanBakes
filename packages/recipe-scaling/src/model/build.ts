@@ -34,6 +34,7 @@ import type {
 	ScalingRecipe,
 	ScalingUnit,
 	ScalingVessel,
+	ScalingWeight,
 	UnitSystem,
 } from "./types";
 
@@ -154,24 +155,69 @@ function gramsPerUnit(unit: ScalingUnit | undefined): number | undefined {
 	return undefined;
 }
 
+/** What an ingredient converts with: its own grams per cup or grams each, or its shared weight's. */
+type Conversion = Readonly<{
+	gramsPerCup?: number | undefined;
+	gramsEach?: number | undefined;
+	/** Grams per cup came from a shared weight whose source gave a range. */
+	perCupApproximate: boolean;
+	/** Grams each came from a shared weight whose source gave a range. */
+	eachApproximate: boolean;
+}>;
+
+/**
+ * The line's own grams per cup and grams each come first; anything it leaves empty comes from the
+ * shared ingredient weight it points at, if any.
+ */
+function conversionFor(ingredient: ScalingIngredient, weights: ReadonlyMap<string, ScalingWeight>): Conversion {
+	const own = ingredient.scaling;
+	const ref = own?.weight?._ref;
+	const shared = ref ? weights.get(ref) : undefined;
+	const ownPerCup = positive(own?.gramsPerCup);
+	const ownEach = positive(own?.gramsEach);
+	const sharedRange =
+		shared !== undefined &&
+		typeof shared.gramsMin === "number" &&
+		typeof shared.gramsMax === "number" &&
+		shared.gramsMax > shared.gramsMin;
+	const sharedPerCup = ownPerCup === undefined ? positive(shared?.gramsPerCup) : undefined;
+	const sharedEach = ownEach === undefined ? positive(shared?.gramsEach) : undefined;
+	return {
+		gramsPerCup: ownPerCup ?? sharedPerCup,
+		gramsEach: ownEach ?? sharedEach,
+		perCupApproximate: sharedPerCup !== undefined && sharedRange,
+		eachApproximate: sharedEach !== undefined && sharedRange,
+	};
+}
+
+function weightsById(weights: ReadonlyArray<ScalingWeight>): Map<string, ScalingWeight> {
+	return new Map(weights.map((weight) => [weight._id.replace(/^drafts\./, ""), weight]));
+}
+
+type Grams = Readonly<{ grams: number; approximate: boolean }>;
+
 /** An amount's weight in grams, or undefined when the unit and ingredient don't say enough. */
-function toGrams(value: number, unit: ScalingUnit | undefined, ingredient: ScalingIngredient): number | undefined {
+function toGrams(value: number, unit: ScalingUnit | undefined, conversion: Conversion): Grams | undefined {
 	const perUnit = gramsPerUnit(unit);
 	if (perUnit !== undefined) {
-		return value * perUnit;
+		return { grams: value * perUnit, approximate: false };
 	}
-	const perCup = positive(ingredient.scaling?.gramsPerCup);
+	const perCup = conversion.gramsPerCup;
 	if (unit?.kind === "volume" && perCup !== undefined && typeof unit.milliliters === "number") {
-		return ((value * unit.milliliters) / cupMilliliters) * perCup;
+		return { grams: ((value * unit.milliliters) / cupMilliliters) * perCup, approximate: conversion.perCupApproximate };
 	}
-	const each = positive(ingredient.scaling?.gramsEach);
+	const each = conversion.gramsEach;
 	if (unit?.kind === "count" && each !== undefined) {
-		return value * each;
+		return { grams: value * each, approximate: conversion.eachApproximate };
 	}
 	return undefined;
 }
 
-function convertedLine(amount: string, unit: Pick<ScalingUnit, "name" | "abbreviation" | "display">): ScaledLine {
+function convertedLine(
+	amount: string,
+	unit: Pick<ScalingUnit, "name" | "abbreviation" | "display">,
+	approximate: boolean,
+): ScaledLine {
 	return {
 		amount,
 		display: unit.display ?? "Decimal",
@@ -179,20 +225,24 @@ function convertedLine(amount: string, unit: Pick<ScalingUnit, "name" | "abbrevi
 		unitAbbreviation: unit.abbreviation ?? "",
 		showAmount: true,
 		showUnit: true,
-		approximate: false,
+		approximate,
 		toTaste: false,
 	};
 }
 
 /** Grams shown with the dataset's own gram unit, or plain "g" when it has none. */
-function gramsLine(grams: ReadonlyArray<number>, units: ReadonlyArray<ScalingUnit>): ScaledLine {
+function gramsLine(grams: ReadonlyArray<number>, units: ReadonlyArray<ScalingUnit>, approximate: boolean): ScaledLine {
 	const gramUnit = units.find((unit) => gramsPerUnit(unit) === 1);
 	const text = grams.map((value) => toDecimalText(roundAmount(value, "grams").value)).join("-");
-	return convertedLine(text, {
-		name: gramUnit?.name ?? "Gram",
-		abbreviation: gramUnit?.abbreviation ?? "g",
-		display: "Decimal",
-	});
+	return convertedLine(
+		text,
+		{
+			name: gramUnit?.name ?? "Gram",
+			abbreviation: gramUnit?.abbreviation ?? "g",
+			display: "Decimal",
+		},
+		approximate,
+	);
 }
 
 /**
@@ -203,6 +253,7 @@ function volumeLine(
 	grams: ReadonlyArray<number>,
 	perCup: number,
 	rungs: ReadonlyMap<string, ScalingUnit>,
+	approximate: boolean,
 ): ScaledLine | undefined {
 	const milliliters = grams.map((value) => (value / perCup) * cupMilliliters);
 	// Zero has no rung of its own; it takes the rung of the other end.
@@ -221,7 +272,7 @@ function volumeLine(
 		? moved.map((part) => part?.amount ?? 0)
 		: milliliters.map((value) => roundAmount(value / smallest.milliliters, ruleFor(target)).value);
 	const text = amounts.map((amount) => formatValue(amount, target, ruleFor(target))).join("-");
-	return convertedLine(text, target);
+	return convertedLine(text, target, approximate);
 }
 
 /**
@@ -232,29 +283,35 @@ function volumeLine(
 function alternatesFor(
 	values: ReadonlyArray<number>,
 	unit: ScalingUnit | undefined,
-	ingredient: ScalingIngredient,
+	conversion: Conversion,
 	units: ReadonlyArray<ScalingUnit>,
 	rungs: ReadonlyMap<string, ScalingUnit>,
 ): LineAlternates | undefined {
 	if (unit?.noCount === true || values.length === 0) {
 		return undefined;
 	}
-	const grams = values.map((value) => toGrams(value, unit, ingredient));
+	const weighed = values.map((value) => toGrams(value, unit, conversion));
+	if (!weighed.every((part): part is Grams => part !== undefined)) {
+		return undefined;
+	}
+	const grams = weighed.map((part) => part.grams);
 	// A range may start at zero ("0-1 cup"), but something has to weigh more than nothing.
-	if (
-		!grams.every((value): value is number => value !== undefined && value >= 0) ||
-		!grams.some((value) => value > 0)
-	) {
+	if (!grams.every((value) => value >= 0) || !grams.some((value) => value > 0)) {
 		return undefined;
 	}
 
 	const alternates: Partial<Record<UnitSystem, ScaledLine>> = {};
 	if (gramsPerUnit(unit) !== 1) {
-		alternates.grams = gramsLine(grams, units);
+		// Weights convert exactly; only a shared weight's range makes grams approximate.
+		alternates.grams = gramsLine(
+			grams,
+			units,
+			weighed.some((part) => part.approximate),
+		);
 	}
-	const perCup = positive(ingredient.scaling?.gramsPerCup);
+	const perCup = conversion.gramsPerCup;
 	if (unit?.kind === "weight" && perCup !== undefined) {
-		const volume = volumeLine(grams, perCup, rungs);
+		const volume = volumeLine(grams, perCup, rungs, conversion.perCupApproximate);
 		if (volume) {
 			alternates.volume = volume;
 		}
@@ -281,7 +338,9 @@ export function scaleLine(
 	units: ReadonlyArray<ScalingUnit>,
 	context: ScaleContext,
 	rungs: ReadonlyMap<string, ScalingUnit> = ladderUnits(units),
+	weights: ReadonlyMap<string, ScalingWeight> = new Map(),
 ): ScaledLine {
+	const conversion = conversionFor(ingredient, weights);
 	const unit = units.find(({ _id }) => _id === ingredient.unit?._ref);
 	const behaviour: Behaviour = ingredient.scaling?.behaviour ?? "linear";
 	const amount: Amount = parseAmount(ingredient.amount);
@@ -298,7 +357,7 @@ export function scaleLine(
 		const text = scaled.kind === "text" ? scaled.text : scaled.kind === "empty" ? "" : (ingredient.amount ?? "").trim();
 		const written =
 			amount.kind === "quantity" ? [amount.value] : amount.kind === "range" ? [amount.low, amount.high] : [];
-		const alternates = behaviour === "fixed" ? alternatesFor(written, unit, ingredient, units, rungs) : undefined;
+		const alternates = behaviour === "fixed" ? alternatesFor(written, unit, conversion, units, rungs) : undefined;
 		return {
 			...blankLine(unit),
 			amount: text,
@@ -316,12 +375,14 @@ export function scaleLine(
 	const shownUnit = final[0]?.unit ?? unit;
 	const approximate = final.some((part) => part.approximate);
 
-	const alternates = alternatesFor(parts, unit, ingredient, units, rungs);
+	const alternates = alternatesFor(parts, unit, conversion, units, rungs);
 
 	let grams: string | undefined;
-	const gramsEach = ingredient.scaling?.gramsEach;
-	if (approximate && typeof gramsEach === "number" && gramsEach > 0 && scaled.kind === "quantity") {
-		grams = `${toDecimalText(roundAmount(scaled.value * gramsEach, "grams").value)} g`;
+	const gramsEach = conversion.gramsEach;
+	if (approximate && gramsEach !== undefined && scaled.kind === "quantity") {
+		const weight = `${toDecimalText(roundAmount(scaled.value * gramsEach, "grams").value)} g`;
+		// A weight from a range is only close, so say so here too.
+		grams = conversion.eachApproximate ? `about ${weight}` : weight;
 	}
 
 	return {
@@ -472,6 +533,7 @@ export function buildScalingModel(
 	recipe: ScalingRecipe,
 	units: ReadonlyArray<ScalingUnit>,
 	vessels: ReadonlyArray<ScalingVessel>,
+	weights: ReadonlyArray<ScalingWeight> = [],
 ): ScalingModel | undefined {
 	const scaling = recipe.scaling;
 	if (scaling?.enabled !== true) {
@@ -485,6 +547,7 @@ export function buildScalingModel(
 	const pans = panOptions(scaling, vessels);
 	const ingredients = recipe.ingredients ?? [];
 	const rungs = ladderUnits(units);
+	const weightLookup = weightsById(weights);
 	const batchVolume = typeof scaling.batchVolume === "number" ? scaling.batchVolume : undefined;
 
 	const variants: Record<string, ScaleVariant> = {};
@@ -504,7 +567,7 @@ export function buildScalingModel(
 			const lines: Record<string, ScaledLine> = {};
 			const factors: Record<string, number> = {};
 			for (const ingredient of ingredients) {
-				lines[ingredient._key] = scaleLine(ingredient, units, context, rungs);
+				lines[ingredient._key] = scaleLine(ingredient, units, context, rungs, weightLookup);
 				factors[ingredient._key] = gramsFactor(ingredient, context);
 			}
 			const key = variantKey(pan.slug, multiplier);
@@ -541,13 +604,15 @@ export function buildScalingModel(
 export function unitConversions(
 	recipe: Pick<ScalingRecipe, "ingredients">,
 	units: ReadonlyArray<ScalingUnit>,
+	weights: ReadonlyArray<ScalingWeight> = [],
 ): Record<string, LineAlternates> {
 	const rungs = ladderUnits(units);
+	const weightLookup = weightsById(weights);
 	const conversions: Record<string, LineAlternates> = {};
 	for (const ingredient of recipe.ingredients ?? []) {
 		// The written amount, so "Start low" and "To taste" don't change it: only its measuring system changes.
 		const written: ScalingIngredient = { ...ingredient, scaling: { ...ingredient.scaling, behaviour: "fixed" } };
-		const alternates = scaleLine(written, units, unscaledContext, rungs).alternates;
+		const alternates = scaleLine(written, units, unscaledContext, rungs, weightLookup).alternates;
 		if (alternates) {
 			conversions[ingredient._key] = alternates;
 		}

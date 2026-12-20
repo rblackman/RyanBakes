@@ -193,6 +193,12 @@ function getRevalidationTags(payload: SanityWebhookPayload): Set<string> {
 		return tags;
 	}
 
+	// Shared ingredient weights feed the grams and cups switch on recipe pages.
+	if (docType === "ingredientWeight") {
+		tags.add("ingredientWeight");
+		return tags;
+	}
+
 	return tags;
 }
 

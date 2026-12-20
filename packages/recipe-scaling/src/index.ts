@@ -37,6 +37,7 @@ export type {
 	ScalingRecipe,
 	ScalingUnit,
 	ScalingVessel,
+	ScalingWeight,
 	UnitSystem,
 } from "./model/types";
 export { type RoundedValue, type RoundingRule, roundAmount } from "./rounding";
@@ -66,3 +67,11 @@ export {
 	type VesselFields,
 	volumeQuarts,
 } from "./vessel";
+export {
+	type GramsRange,
+	type Measure,
+	parseGrams,
+	parseMeasure,
+	type WeightValues,
+	weightValues,
+} from "./weights";

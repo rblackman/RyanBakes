@@ -87,6 +87,14 @@ describe("scaleLine", () => {
 		assert.equal(line.unitAbbreviation, "Tbsp");
 	});
 
+	it("says about for a count's weight that comes from a range", () => {
+		const eggs = ingredient("eggs", { amount: "1", unit: ref("large"), scaling: { weight: ref("w-egg") } });
+		const weights = new Map([["w-egg", { _id: "w-egg", gramsEach: 50, gramsMin: 45, gramsMax: 55 }]]);
+		const context = buildScaleContext({ growth: "addVessels", multiplier: 1, sizeFactor: 1.44 });
+		const line = scaleLine(eggs, units, context, undefined, weights);
+		assert.equal(line.grams, "about 72 g");
+	});
+
 	it("rounds counts and gives their weight", () => {
 		const eggs = ingredient("eggs", { amount: "1", unit: ref("large"), scaling: { gramsEach: 50 } });
 		const line = scaleLine(eggs, units, buildScaleContext({ growth: "addVessels", multiplier: 1, sizeFactor: 1.44 }));
@@ -322,6 +330,43 @@ describe("unit conversions", () => {
 		assert.equal(unitConversions({ ingredients: [sugar] }, all).s?.grams?.amount, "0-200");
 		const flourRange = ingredient("f", { amount: "0-360", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
 		assert.equal(unitConversions({ ingredients: [flourRange] }, all).f?.volume?.amount, "0-3");
+	});
+
+	it("uses a shared ingredient weight when the line sets none, with the line's own value first", () => {
+		const weights = [
+			{ _id: "w-sugar", name: "Sugar", gramsPerCup: 198 },
+			{ _id: "w-berries", name: "Blueberries", gramsPerCup: 155, gramsMin: 140, gramsMax: 170 },
+			{ _id: "w-egg", name: "Egg", gramsEach: 50 },
+		];
+		const sugar = ingredient("s", { amount: "1", unit: ref("cup"), scaling: { weight: ref("w-sugar") } });
+		const own = ingredient("o", {
+			amount: "1",
+			unit: ref("cup"),
+			scaling: { weight: ref("w-sugar"), gramsPerCup: 200 },
+		});
+		const berries = ingredient("b", { amount: "1", unit: ref("cup"), scaling: { weight: ref("w-berries") } });
+		const eggs = ingredient("e", { amount: "2", unit: ref("large"), scaling: { weight: ref("w-egg") } });
+		const missing = ingredient("m", { amount: "1", unit: ref("cup"), scaling: { weight: ref("w-gone") } });
+		const conversions = unitConversions({ ingredients: [sugar, own, berries, eggs, missing] }, all, weights);
+		assert.equal(conversions.s?.grams?.amount, "198");
+		assert.equal(conversions.o?.grams?.amount, "200");
+		assert.equal(conversions.b?.grams?.amount, "155");
+		assert.equal(conversions.b?.grams?.approximate, true);
+		assert.equal(conversions.s?.grams?.approximate, false);
+		assert.equal(conversions.e?.grams?.amount, "100");
+		assert.equal(conversions.m, undefined);
+	});
+
+	it("marks only the factor that came from a range as approximate", () => {
+		const weights = [{ _id: "w-mixed", gramsEach: 32, gramsMin: 30, gramsMax: 35 }];
+		const own = ingredient("o", {
+			amount: "1",
+			unit: ref("cup"),
+			scaling: { weight: ref("w-mixed"), gramsPerCup: 200 },
+		});
+		const conversions = unitConversions({ ingredients: [own] }, all, weights);
+		assert.equal(conversions.o?.grams?.amount, "200");
+		assert.equal(conversions.o?.grams?.approximate, false);
 	});
 
 	it("converts both ends of a range", () => {

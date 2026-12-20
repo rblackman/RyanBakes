@@ -12,6 +12,7 @@ import { shareCardPath, shareCardSize } from "@helpers/share-card";
 import buildBreadcrumbJsonLd from "@helpers/structured-data/breadcrumbs";
 import buildRecipeJsonLd from "@helpers/structured-data/recipe";
 import type { JsonLd as JsonLdData } from "@helpers/structured-data/types";
+import getAllIngredientWeights from "@queries/live/getAllIngredientWeights";
 import getAllUnits from "@queries/live/getAllUnits";
 import getAllVessels from "@queries/live/getAllVessels";
 import getRecipeBySlug from "@queries/live/getRecipeBySlug";
@@ -79,10 +80,11 @@ export async function generateMetadata({ params }: Readonly<Props>): Promise<Met
 export default async function Page({ params }: Readonly<Props>) {
 	const { slug } = await resolveParams(params);
 
-	const [recipe, units, vessels, site] = await Promise.all([
+	const [recipe, units, vessels, weights, site] = await Promise.all([
 		getRecipeBySlug(slug),
 		getAllUnits(),
 		getAllVessels(),
+		getAllIngredientWeights(),
 		getSiteInfo(),
 	]);
 	const tags = recipe.tags ?? [];
@@ -107,9 +109,14 @@ export default async function Page({ params }: Readonly<Props>) {
 	]);
 	// Every batch and pan choice, worked out here so the page can switch between them in the browser.
 	// Structured data above stays at the recipe as written.
-	const scalingModel = buildScalingModel(stegaClean(recipe), stegaClean(units), stegaClean(vessels));
+	const scalingModel = buildScalingModel(
+		stegaClean(recipe),
+		stegaClean(units),
+		stegaClean(vessels),
+		stegaClean(weights),
+	);
 	// Each amount in grams and in cups, for the measuring switch. Works on every recipe, scaled or not.
-	const conversions = unitConversions(stegaClean(recipe), stegaClean(units));
+	const conversions = unitConversions(stegaClean(recipe), stegaClean(units), stegaClean(weights));
 	const structuredData = [recipeJsonLd, breadcrumbs].flatMap((item): JsonLdData[] => (item ? [item] : []));
 
 	return (

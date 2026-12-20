@@ -16,7 +16,7 @@ Core principle:
 ├── apps/
 │   ├── cms/                    Sanity Studio
 │   │   ├── schemas/
-│   │   │   ├── documents/      recipe, unit, vessel, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
+│   │   │   ├── documents/      recipe, unit, vessel, ingredientWeight, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
 │   │   │   ├── objects/        ingredient, step, portableText, images, links, ...
 │   │   │   ├── components/     custom Studio inputs
 │   │   │   └── index.ts        registers every type
@@ -174,6 +174,7 @@ Live queries tag their results. When a document is published, a Sanity webhook P
 | `navItem`         | `navItem`                                                                         |
 | `unit`            | `unit`                                                                            |
 | `vessel`          | `vessel`                                                                          |
+| `ingredientWeight`| `ingredientWeight`                                                                |
 
 The webhook projection must include `_id`, `_type`, `slug` and `tags`. When you add a query, give it
 tags that this map already revalidates, or extend the map in the same change.
