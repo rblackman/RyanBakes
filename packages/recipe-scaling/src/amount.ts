@@ -4,7 +4,8 @@ const numericAmountPattern = new RegExp(String.raw`^(${quantitySource})(?:\s*-\s
 const mixedNumberPattern = /^(\d+)\s+(\d+)\/(\d+)$/;
 const fractionOnlyPattern = /^(\d+)\/(\d+)$/;
 const wordAmountPattern = /^[A-Za-z][A-Za-z\s'-]*$/;
-const fractionPattern = /(\d+)\/(\d+)/g;
+// The fraction in one quantity: "1/2" or the "1/2" of "1 1/2".
+const fractionPartPattern = /^(?:\d+\s+)?(\d+)\/(\d+)$/;
 const commaDecimalPattern = /^\d+,\d+$/;
 const unitInAmountPattern = /^[\d\s./-]+[A-Za-z]/;
 
@@ -105,16 +106,20 @@ export function checkAmountText(raw: string | null | undefined): string | undefi
 		return undefined;
 	}
 
-	if (!numericAmountPattern.test(trimmed)) {
+	const match = numericAmountPattern.exec(trimmed);
+	if (!match) {
 		if (unitInAmountPattern.test(trimmed)) {
 			return `Put the unit in the Unit field, not in the amount. ${amountHelp}`;
 		}
 		return amountHelp;
 	}
 
-	for (const [, numerator, denominator] of trimmed.matchAll(fractionPattern)) {
-		if (Number(denominator) === 0) {
-			return `${numerator}/${denominator} divides by zero.`;
+	// Check each side of the range with an anchored pattern; an unanchored global search for "n/d" is
+	// quadratic on long runs of digits.
+	for (const part of [match[1], match[2]]) {
+		const fraction = part === undefined ? null : fractionPartPattern.exec(part);
+		if (fraction && Number(fraction[2]) === 0) {
+			return `${fraction[1]}/${fraction[2]} divides by zero.`;
 		}
 	}
 

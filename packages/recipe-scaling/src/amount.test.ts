@@ -48,5 +48,18 @@ describe("checkAmountText", () => {
 		assert.equal(checkAmountText("350g"), `Put the unit in the Unit field, not in the amount. ${amountHelp}`);
 		assert.equal(checkAmountText("about 2?"), amountHelp);
 		assert.equal(checkAmountText("1/0"), "1/0 divides by zero.");
+		assert.equal(checkAmountText("1 3/0"), "3/0 divides by zero.");
+		assert.equal(checkAmountText("1-2/0"), "2/0 divides by zero.");
+	});
+});
+
+describe("amount checks on long input", () => {
+	it("stay fast on long runs of digits", () => {
+		const long = "0".repeat(50_000);
+		const started = performance.now();
+		checkAmountText(`${long}x`);
+		checkAmountText(long);
+		parseAmount(`${long}/`);
+		assert.ok(performance.now() - started < 500);
 	});
 });
