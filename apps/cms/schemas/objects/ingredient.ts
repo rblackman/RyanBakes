@@ -1,6 +1,12 @@
 import { FcCheckmark } from "react-icons/fc";
 import { defineArrayMember, defineField, defineType } from "sanity";
-import { validateAmount, validateUsedInSteps, warnOnUnusedIngredient } from "../../helpers/validation";
+import {
+	isScalingEnabled,
+	validateAmount,
+	validateUsedInSteps,
+	warnOnScalingSentinel,
+	warnOnUnusedIngredient,
+} from "../../helpers/validation";
 import AutoFillGramsInput from "../components/autofill-grams-input";
 import StepPickerInput from "../components/step-picker-input";
 
@@ -23,7 +29,11 @@ export default defineType({
 			type: "string",
 			description:
 				"A number (2, 0.25), a fraction (1/2, 1 1/2), a range (2-3) or a word such as Pinch. Units set to show fractions turn decimals like 0.25 into 1/4.",
-			validation: (Rule) => [Rule.required(), Rule.custom(validateAmount).warning()],
+			validation: (Rule) => [
+				Rule.required(),
+				Rule.custom(validateAmount).warning(),
+				Rule.custom(warnOnScalingSentinel).warning(),
+			],
 		}),
 		defineField({
 			name: "unit",
@@ -51,6 +61,40 @@ export default defineType({
 				Rule.unique(),
 				Rule.custom(validateUsedInSteps),
 				Rule.custom(warnOnUnusedIngredient).warning(),
+			],
+		}),
+		defineField({
+			name: "scaling",
+			title: "Scaling",
+			type: "object",
+			description: "How this ingredient changes when a reader scales the recipe.",
+			hidden: ({ document }) => !isScalingEnabled(document),
+			options: { collapsible: true, collapsed: true },
+			fields: [
+				defineField({
+					name: "behaviour",
+					title: "Behaviour",
+					type: "string",
+					options: {
+						list: [
+							{ title: "Scales with the batch", value: "linear" },
+							{ title: "Per pan (pan oil, egg wash)", value: "perVessel" },
+							{ title: "Fixed (a bay leaf, a garnish)", value: "fixed" },
+							{ title: "Start low (heat, strong spice)", value: "startLow" },
+							{ title: "To taste (no amount)", value: "toTaste" },
+						],
+						layout: "radio",
+					},
+					initialValue: "linear",
+				}),
+				defineField({
+					name: "gramsEach",
+					title: "Grams each",
+					type: "number",
+					description:
+						"Optional, for counted items such as eggs (about 50 g). A scaled count then also shows its weight, e.g. about 72 g.",
+					validation: (Rule) => Rule.positive(),
+				}),
 			],
 		}),
 		defineField({

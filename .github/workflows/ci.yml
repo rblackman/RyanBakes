@@ -53,7 +53,7 @@ jobs:
       - name: Type check recipe scaling package
         run: pnpm run typecheck:scaling
 
-      - name: Unit tests (website helpers, recipe scaling)
+      - name: Unit tests (website and Studio helpers, recipe scaling)
         run: pnpm run test
 
   build:

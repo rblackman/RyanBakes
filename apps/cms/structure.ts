@@ -8,6 +8,7 @@ import {
 	FcGlobe,
 	FcLink,
 	FcList,
+	FcPackage,
 	FcRuler,
 	FcSettings,
 	FcShop,
@@ -20,7 +21,7 @@ const apiVersion = "2025-01-01";
 const tagsQuery = `array::unique(*[_type == "recipe" && !(_id in path("versions.**"))].tags[])`;
 
 // Types shown in their own section, so the catch-all at the bottom skips them.
-const groupedTypes = new Set<string>([...singletonTypes, "recipe", "page", "unit", "navItem"]);
+const groupedTypes = new Set<string>([...singletonTypes, "recipe", "page", "unit", "vessel", "navItem"]);
 
 function singletonItem(S: StructureBuilder, type: (typeof singletons)[number]["type"], icon: typeof FcGlobe) {
 	const singleton = singletons.find((s) => s.type === type);
@@ -145,6 +146,16 @@ export const deskStructure: StructureResolver = (S, context) =>
 								.child(
 									S.documentTypeList("unit")
 										.title("Units of measure")
+										.defaultOrdering([{ field: "name", direction: "asc" }]),
+								),
+							S.listItem()
+								.id("vessels")
+								.title("Pans and pots")
+								.icon(FcPackage)
+								.schemaType("vessel")
+								.child(
+									S.documentTypeList("vessel")
+										.title("Pans and pots")
 										.defaultOrdering([{ field: "name", direction: "asc" }]),
 								),
 						]),

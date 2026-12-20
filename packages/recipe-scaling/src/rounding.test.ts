@@ -9,6 +9,13 @@ describe("roundAmount", () => {
 		assert.deepEqual(roundAmount(9.96, "grams"), { value: 10, approximate: false });
 	});
 
+	it("rounds halfway amounts up despite floating point noise", () => {
+		assert.equal(roundAmount(1.15, "grams").value, 1.2);
+		assert.equal(roundAmount(9.95, "grams").value, 10);
+		assert.equal(roundAmount(9.25, "tenths").value, 9.3);
+		assert.equal(roundAmount(0.0625, "eighths").value, 0.125);
+	});
+
 	it("never rounds a positive amount to zero", () => {
 		assert.equal(roundAmount(0.02, "grams").value, 0.1);
 		assert.equal(roundAmount(0.03, "eighths").value, 0.125);

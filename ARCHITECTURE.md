@@ -16,7 +16,7 @@ Core principle:
 ├── apps/
 │   ├── cms/                    Sanity Studio
 │   │   ├── schemas/
-│   │   │   ├── documents/      recipe, unit, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
+│   │   │   ├── documents/      recipe, unit, vessel, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
 │   │   │   ├── objects/        ingredient, step, portableText, images, links, ...
 │   │   │   ├── components/     custom Studio inputs
 │   │   │   └── index.ts        registers every type
@@ -24,7 +24,7 @@ Core principle:
 │   │   ├── structure.ts        desk layout (Recipes, Pages, Settings)
 │   │   ├── singletons.ts       the one-of-a-kind documents and their fixed IDs
 │   │   ├── presentation/       which pages show which documents, for the Presentation tool
-│   │   ├── scripts/            one-off Studio tasks (the Vercel preview bypass secret)
+│   │   ├── scripts/            one-off Studio tasks (the Vercel preview bypass secret, unit scaling fields)
 │   │   ├── sanity.config.ts    plugins: structure, vision, presentation, dashboard; singleton rules
 │   │   └── sanity.cli.ts       project ID, dataset, TypeGen config
 │   └── website/                Next.js App Router site

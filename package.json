@@ -48,7 +48,7 @@
 		"typecheck:website": "pnpm -w exec tsc -p apps/website/tsconfig.json --noEmit",
 		"typecheck:cms": "pnpm -w exec tsc -p apps/cms/tsconfig.json --noEmit",
 		"typecheck:scaling": "pnpm -w exec tsc -p packages/recipe-scaling/tsconfig.json --noEmit",
-		"test": "pnpm -w exec tsx --tsconfig apps/website/tsconfig.json --test \"apps/website/helpers/**/*.test.ts\" \"packages/recipe-scaling/src/**/*.test.ts\"",
+		"test": "pnpm -w exec tsx --tsconfig apps/website/tsconfig.json --test \"apps/website/helpers/**/*.test.ts\" \"packages/recipe-scaling/src/**/*.test.ts\" \"apps/cms/helpers/**/*.test.ts\"",
 		"validate:env": "pnpm --filter website validate:env",
 		"typegen": "pnpm --filter cms run schema:extract && pnpm --filter cms run typegen",
 		"deploy:cms": "pnpm --filter cms run deploy"

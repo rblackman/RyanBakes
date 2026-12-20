@@ -20,7 +20,9 @@ export type RoundedValue = Readonly<{
 const approximateThreshold = 0.01;
 
 function roundTo(value: number, step: number): number {
-	return Math.round(value / step) * step;
+	// Dividing by a decimal step leaves floating point noise (1.15 / 0.1 is 11.499999999999998), which
+	// would round halfway amounts down. Trim the noise before rounding.
+	return Math.round(Number((value / step).toFixed(9))) * step;
 }
 
 /** Rounds to the step, but never turns a positive amount into zero: the smallest result is one step. */

@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ValidationContext } from "sanity";
+import {
+	findQuantityInText,
+	validateScalingSetup,
+	vesselDimensions,
+	warnOnScalingSentinel,
+	warnOnStepQuantities,
+} from "./validation";
+
+type Vessel = Record<string, unknown> & { _id: string };
+
+/** A validation context with just what these validators read: the document and a client that answers one query. */
+function contextWith(document: unknown, vessels: Vessel[] = []): ValidationContext {
+	const client = { fetch: async () => vessels };
+	return { document, getClient: () => client } as unknown as ValidationContext;
+}
+
+const scalingOn = { scaling: { enabled: true } };
+const scalingOff = { scaling: { enabled: false } };
+
+function textStep(text: string) {
+	return {
+		content: [{ _type: "textSection", text: [{ _type: "block", children: [{ text }] }] }],
+	};
+}
+
+describe("findQuantityInText", () => {
+	it("finds amounts written with a space or joined to the unit", () => {
+		assert.equal(findQuantityInText("Add the 300 g of flour."), "300 g");
+		assert.equal(findQuantityInText("Stir in 2 cups, then rest."), "2 cups");
+		assert.equal(findQuantityInText("Use 1/2 tsp salt"), "1/2 tsp");
+		assert.equal(findQuantityInText("Whisk in 15g butter"), "15g");
+	});
+
+	it("ignores numbers that aren't amounts", () => {
+		assert.equal(findQuantityInText("Bake at 450 for 12 minutes in 2 pans."), undefined);
+		assert.equal(findQuantityInText(""), undefined);
+	});
+
+	it("stays fast on long input", () => {
+		const started = performance.now();
+		findQuantityInText(`${"1".repeat(50_000)}${".".repeat(50_000)}x`);
+		assert.ok(performance.now() - started < 500);
+	});
+});
+
+describe("vesselDimensions", () => {
+	it("reads round and rectangular pans and skips incomplete ones", () => {
+		assert.deepEqual(vesselDimensions({ _id: "a", shape: "round", diameter: 12, depth: 2.5 }), {
+			shape: "round",
+			diameter: 12,
+			bottomDiameter: undefined,
+			depth: 2.5,
+		});
+		assert.equal(vesselDimensions({ _id: "b", shape: "rectangle", length: 14 })?.shape, undefined);
+		assert.equal(vesselDimensions({ _id: "c", shape: "round" }), undefined);
+	});
+});
+
+describe("warnOnScalingSentinel", () => {
+	it("flags a 0 amount only when scaling is on", async () => {
+		assert.match(String(await warnOnScalingSentinel("0", contextWith(scalingOn))), /To taste/);
+		assert.equal(await warnOnScalingSentinel("0", contextWith(scalingOff)), true);
+		assert.equal(await warnOnScalingSentinel("2", contextWith(scalingOn)), true);
+	});
+});
+
+describe("warnOnStepQuantities", () => {
+	it("names the step that spells out an amount", async () => {
+		const steps = [textStep("Mix everything."), textStep("Add the 300 g of flour.")];
+		assert.match(String(await warnOnStepQuantities(steps, contextWith(scalingOn))), /^Step 2 mentions "300 g"/);
+		assert.equal(await warnOnStepQuantities(steps, contextWith(scalingOff)), true);
+	});
+});
+
+describe("validateScalingSetup", () => {
+	const lloyd: Vessel = { _id: "lloyd", name: "Lloyd 12-inch", shape: "round", diameter: 12, owned: 1 };
+	const misen: Vessel = {
+		_id: "misen",
+		name: "Misen Dutch oven",
+		shape: "round",
+		diameter: 10,
+		capacity: 6,
+		maxFill: 75,
+	};
+
+	it("asks for at least one batch size including 1x", async () => {
+		assert.equal(
+			await validateScalingSetup({ enabled: true, multipliers: [] }, contextWith({})),
+			"Pick at least one batch size.",
+		);
+		assert.match(
+			String(await validateScalingSetup({ enabled: true, multipliers: [2] }, contextWith({}))),
+			/Include 1x/,
+		);
+	});
+
+	it("warns when a batch needs more pans than you own", async () => {
+		const scaling = { enabled: true, growth: "addVessels", baseVessel: { _ref: "lloyd" }, multipliers: [1, 2] };
+		assert.equal(
+			await validateScalingSetup(scaling, contextWith({}, [lloyd])),
+			"2x needs 2 of Lloyd 12-inch, and you own 1.",
+		);
+	});
+
+	it("warns when a batch would overfill the pot", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "sameVessel",
+			baseVessel: { _ref: "misen" },
+			batchVolume: 4,
+			multipliers: [0.5, 1, 2],
+		};
+		assert.match(
+			String(await validateScalingSetup(scaling, contextWith({}, [misen]))),
+			/^2x would fill Misen Dutch oven/,
+		);
+	});
+
+	it("needs a depth on every pan to compare by volume", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "addVessels",
+			baseVessel: { _ref: "lloyd" },
+			multipliers: [1],
+			sizeBasis: "volume",
+		};
+		assert.match(
+			String(await validateScalingSetup(scaling, contextWith({}, [lloyd]))),
+			/needs a depth on Lloyd 12-inch/,
+		);
+	});
+
+	it("passes a sound setup and anything with scaling off", async () => {
+		const scaling = { enabled: true, growth: "addVessels", baseVessel: { _ref: "lloyd" }, multipliers: [0.5, 1] };
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloyd])), true);
+		assert.equal(await validateScalingSetup({ enabled: false }, contextWith({})), true);
+	});
+});
