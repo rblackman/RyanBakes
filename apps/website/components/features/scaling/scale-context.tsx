@@ -1,7 +1,7 @@
 "use client";
 
-import { variantKey } from "@helpers/scaling/keys";
-import type { ScaleVariant, ScalingModel } from "@helpers/scaling/types";
+import type { ScaleVariant, ScalingModel } from "@ryan-bakes/recipe-scaling";
+import { variantKey } from "@ryan-bakes/recipe-scaling";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, type ReactNode, Suspense, useCallback, useContext, useMemo } from "react";
 

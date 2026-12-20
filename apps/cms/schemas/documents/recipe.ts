@@ -7,6 +7,7 @@ import {
 	warnOnPlaceholderText,
 	warnOnStepQuantities,
 } from "../../helpers/validation";
+import ScalingPreviewInput from "../components/scaling-preview-input";
 
 function formatMinutes(minutes: unknown): string | undefined {
 	if (typeof minutes !== "number" || minutes <= 0) {
@@ -188,6 +189,7 @@ export default defineType({
 			description:
 				"Lets readers make a bigger or smaller batch, or switch pans. Off by default; set how each ingredient scales on the Ingredients tab once it's on.",
 			group: "scaling",
+			components: { input: ScalingPreviewInput },
 			validation: (Rule) => Rule.custom(validateScalingSetup).warning(),
 			fields: [
 				defineField({

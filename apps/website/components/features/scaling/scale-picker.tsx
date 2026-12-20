@@ -1,6 +1,6 @@
 "use client";
 
-import { multiplierLabel, variantKey } from "@helpers/scaling/keys";
+import { multiplierLabel, variantKey } from "@ryan-bakes/recipe-scaling";
 import { useScale } from "./scale-context";
 import styles from "./scale-picker.module.css";
 

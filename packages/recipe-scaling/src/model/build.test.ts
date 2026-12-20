@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildScaleContext, unscaledContext } from "@ryan-bakes/recipe-scaling";
-import type { Ingredient, Recipe, Unit, Vessel } from "@ryan-bakes/sanity-types";
-import { buildScalingModel, multiplierLabel, scaleLine, sizeNote, variantKey } from "./build-scaling-model";
+import { buildScaleContext, unscaledContext } from "../scale";
+import { buildScalingModel, multiplierLabel, scaleLine, sizeNote, variantKey } from "./build";
+import type { RecipeScalingSettings, ScalingIngredient, ScalingRecipe, ScalingUnit, ScalingVessel } from "./types";
 
-function unit(id: string, fields: Partial<Unit>): Unit {
-	return { _id: id, _type: "unit", _createdAt: "", _updatedAt: "", _rev: "", ...fields };
+function unit(id: string, fields: Omit<ScalingUnit, "_id">): ScalingUnit {
+	return { _id: id, ...fields };
 }
 
 const gram = unit("gram", { name: "Gram", abbreviation: "g", display: "Decimal", kind: "weight", rounding: "grams" });
@@ -34,20 +34,20 @@ const large = unit("large", {
 });
 const units = [gram, tsp, tbsp, large];
 
-function vessel(id: string, fields: Partial<Vessel>): Vessel {
-	return { _id: id, _type: "vessel", _createdAt: "", _updatedAt: "", _rev: "", ...fields };
+function vessel(id: string, fields: Omit<ScalingVessel, "_id">): ScalingVessel {
+	return { _id: id, ...fields };
 }
 
 const lloyd = vessel("lloyd", {
 	name: "Lloyd 12-inch",
-	slug: { _type: "slug", current: "lloyd-12" },
+	slug: { current: "lloyd-12" },
 	shape: "round",
 	diameter: 12,
 	owned: 2,
 });
 const detroit = vessel("detroit", {
 	name: "Lloyd 10 × 14 Detroit",
-	slug: { _type: "slug", current: "detroit" },
+	slug: { current: "detroit" },
 	shape: "rectangle",
 	length: 14,
 	width: 10,
@@ -55,12 +55,12 @@ const detroit = vessel("detroit", {
 });
 const misen = vessel("misen", { name: "Misen Dutch oven", shape: "round", diameter: 10, capacity: 6, maxFill: 75 });
 
-function ingredient(key: string, fields: Partial<Ingredient>): Ingredient & { _key: string } {
-	return { _type: "ingredient", _key: key, ...fields };
+function ingredient(key: string, fields: Omit<ScalingIngredient, "_key">): ScalingIngredient {
+	return { _key: key, ...fields };
 }
 
 function ref(id: string) {
-	return { _type: "reference" as const, _ref: id };
+	return { _ref: id };
 }
 
 const flour = ingredient("flour", { name: "Flour", amount: "345", unit: ref("gram") });
@@ -72,17 +72,8 @@ const oil = ingredient("oil", {
 });
 const salt = ingredient("salt", { name: "Salt", amount: "0", unit: ref("tsp"), scaling: { behaviour: "toTaste" } });
 
-function recipe(scaling: Recipe["scaling"], ingredients = [flour, oil, salt]): Recipe {
-	return {
-		_id: "r",
-		_type: "recipe",
-		_createdAt: "",
-		_updatedAt: "",
-		_rev: "",
-		serves: "4",
-		ingredients,
-		scaling,
-	} as Recipe;
+function recipe(scaling: RecipeScalingSettings | undefined, ingredients = [flour, oil, salt]): ScalingRecipe {
+	return { serves: "4", ingredients, scaling };
 }
 
 describe("scaleLine", () => {
@@ -146,9 +137,9 @@ describe("buildScalingModel", () => {
 			recipe({
 				enabled: true,
 				growth: "addVessels",
-				baseVessel: ref("lloyd") as never,
+				baseVessel: ref("lloyd"),
 				multipliers: [1, 2, 3],
-				vesselOptions: [{ _type: "vesselOption", _key: "d", vessel: ref("detroit") as never }],
+				vesselOptions: [{ vessel: ref("detroit") }],
 			}),
 			units,
 			[lloyd, detroit],
@@ -183,7 +174,7 @@ describe("buildScalingModel", () => {
 			recipe({
 				enabled: true,
 				growth: "sameVessel",
-				baseVessel: ref("misen") as never,
+				baseVessel: ref("misen"),
 				batchVolume: 2,
 				multipliers: [0.5, 1, 2, 3],
 			}),
@@ -201,7 +192,7 @@ describe("buildScalingModel", () => {
 describe("buildScalingModel with other pots", () => {
 	const smallPot = vessel("small", {
 		name: "Small pot",
-		slug: { _type: "slug", current: "small" },
+		slug: { current: "small" },
 		shape: "round",
 		diameter: 8,
 		capacity: 5,
@@ -209,7 +200,7 @@ describe("buildScalingModel with other pots", () => {
 	});
 	const bigPot = vessel("big", {
 		name: "Big pot",
-		slug: { _type: "slug", current: "big" },
+		slug: { current: "big" },
 		shape: "round",
 		diameter: 10,
 		capacity: 8,
@@ -221,7 +212,7 @@ describe("buildScalingModel with other pots", () => {
 			recipe({
 				enabled: true,
 				growth: "sameVessel",
-				baseVessel: ref("small") as never,
+				baseVessel: ref("small"),
 				batchVolume: 4,
 				multipliers: [0.5, 1],
 			}),
@@ -237,10 +228,10 @@ describe("buildScalingModel with other pots", () => {
 			recipe({
 				enabled: true,
 				growth: "sameVessel",
-				baseVessel: ref("small") as never,
+				baseVessel: ref("small"),
 				batchVolume: 2,
 				multipliers: [1, 2],
-				vesselOptions: [{ _type: "vesselOption", _key: "b", vessel: ref("big") as never, factor: 1.5 }],
+				vesselOptions: [{ vessel: ref("big"), factor: 1.5 }],
 			}),
 			units,
 			[smallPot, bigPot],

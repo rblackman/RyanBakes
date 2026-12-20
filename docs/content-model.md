@@ -119,12 +119,17 @@ recipe until turned on in the Scaling tab; the website shows no picker until the
   `toTaste` (no amount). `gramsEach` adds a weight to scaled counts such as eggs.
 
 On the website, the recipe page works out every batch and pan choice when it is built
-(`apps/website/helpers/scaling`) and the picker above the ingredients switches between them in the
+(`buildScalingModel` in `packages/recipe-scaling/src/model`) and the picker above the ingredients switches between them in the
 browser (`components/features/scaling`), saved in the address as `?scale=2&pan=<pan slug>`. Choices
 that need more pans than you own, or would overfill the pot, aren't offered. Scaled amounts move along
 the tsp, Tbsp and cup ladder, and a rounded count shows "about" with its weight when `gramsEach` is
 set. The baker's table follows the choice, and the dough calculator under it starts from the choice
 and keeps its edits to itself. Structured data always describes the recipe as written.
+
+In the Studio, the Scaling tab shows a preview under the settings once scaling is on: pick any batch
+and pan to see each ingredient's amount, the serving count and the notes as readers will, plus the
+choices that won't be offered. It uses the same model as the website, with unpublished pan and unit
+edits applied.
 
 The math lives in `packages/recipe-scaling`. `pnpm --filter cms units:scaling` fills in the unit
 scaling fields on existing units, drafts included, without overwriting a value already set (a dry

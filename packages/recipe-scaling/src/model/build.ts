@@ -1,33 +1,38 @@
+import { type Amount, parseAmount } from "../amount";
+import { formatAsFraction, toDecimalText } from "../fraction";
+import { toLadder, usVolumeLadder } from "../ladder";
+import { type RoundingRule, roundAmount } from "../rounding";
 import {
-	type Amount,
 	type Behaviour,
-	bottomAreaFactor,
 	buildScaleContext,
-	formatAsFraction,
 	type Growth,
 	linearFactor,
-	maxBatchMultiplier,
-	parseAmount,
 	perVesselFactor,
-	type RoundingRule,
-	roundAmount,
 	type ScaleContext,
-	type SizeBasis,
 	scaleAmount,
 	scaleServings,
+} from "../scale";
+import {
+	bottomAreaFactor,
+	maxBatchMultiplier,
+	type SizeBasis,
 	sizeFactor,
-	toDecimalText,
-	toLadder,
 	toVesselDimensions,
-	usVolumeLadder,
 	type VesselDimensions,
 	volumeQuarts,
-} from "@ryan-bakes/recipe-scaling";
-import type { Ingredient, Recipe, Unit, Vessel } from "@ryan-bakes/sanity-types";
+} from "../vessel";
 import { variantKey } from "./keys";
-import type { PanChoice, ScaledLine, ScaleVariant, ScalingModel } from "./types";
-
-type RecipeScaling = NonNullable<Recipe["scaling"]>;
+import type {
+	PanChoice,
+	RecipeScalingSettings,
+	ScaledLine,
+	ScaleVariant,
+	ScalingIngredient,
+	ScalingModel,
+	ScalingRecipe,
+	ScalingUnit,
+	ScalingVessel,
+} from "./types";
 
 // The pot fill limit when a pot doesn't set its own, as a share of its capacity.
 const defaultMaxFill = 0.75;
@@ -39,7 +44,7 @@ export const sizeNote = "Times and temperatures are for the original size, so st
 export { multiplierLabel, variantKey } from "./keys";
 
 /** Text for a number in a unit: fractions for spoon and cup units, decimals for weights. */
-function formatValue(value: number, unit: Unit | undefined, rule: RoundingRule): string {
+function formatValue(value: number, unit: ScalingUnit | undefined, rule: RoundingRule): string {
 	const decimals = rule === "grams" || rule === "tenths" || rule === "none";
 	if (unit?.display === "Fraction" && !decimals) {
 		return formatAsFraction(value);
@@ -47,7 +52,7 @@ function formatValue(value: number, unit: Unit | undefined, rule: RoundingRule):
 	return toDecimalText(value);
 }
 
-function ruleFor(unit: Unit | undefined): RoundingRule {
+function ruleFor(unit: ScalingUnit | undefined): RoundingRule {
 	if (unit?.rounding) {
 		return unit.rounding;
 	}
@@ -65,8 +70,8 @@ function ruleFor(unit: Unit | undefined): RoundingRule {
 }
 
 /** The unit documents that stand for each rung of the spoon and cup ladder, keyed by rung id. */
-function ladderUnits(units: ReadonlyArray<Unit>): Map<string, Unit> {
-	const byRung = new Map<string, Unit>();
+function ladderUnits(units: ReadonlyArray<ScalingUnit>): Map<string, ScalingUnit> {
+	const byRung = new Map<string, ScalingUnit>();
 	for (const step of usVolumeLadder) {
 		const match = units.find(
 			(unit) =>
@@ -81,13 +86,13 @@ function ladderUnits(units: ReadonlyArray<Unit>): Map<string, Unit> {
 	return byRung;
 }
 
-type Rounded = Readonly<{ text: string; approximate: boolean; unit: Unit | undefined }>;
+type Rounded = Readonly<{ text: string; approximate: boolean; unit: ScalingUnit | undefined }>;
 
 /**
  * Rounds one scaled number for its unit. A spoon or cup amount moves along the ladder first, so 6 tsp
  * reads 2 Tbsp. Units off the ladder keep their own unit and rounding.
  */
-function roundOne(value: number, unit: Unit | undefined, rungs: ReadonlyMap<string, Unit>): Rounded {
+function roundOne(value: number, unit: ScalingUnit | undefined, rungs: ReadonlyMap<string, ScalingUnit>): Rounded {
 	const onLadder =
 		unit?.kind === "volume" &&
 		typeof unit.milliliters === "number" &&
@@ -106,7 +111,7 @@ function roundOne(value: number, unit: Unit | undefined, rungs: ReadonlyMap<stri
 	return { text: formatValue(rounded.value, unit, rule), approximate: rounded.approximate, unit };
 }
 
-function blankLine(unit: Unit | undefined): ScaledLine {
+function blankLine(unit: ScalingUnit | undefined): ScaledLine {
 	return {
 		amount: "",
 		display: unit?.display ?? "Decimal",
@@ -121,10 +126,10 @@ function blankLine(unit: Unit | undefined): ScaledLine {
 
 /** One ingredient's amount for a batch and pan choice, ready to print. */
 export function scaleLine(
-	ingredient: Ingredient,
-	units: ReadonlyArray<Unit>,
+	ingredient: ScalingIngredient,
+	units: ReadonlyArray<ScalingUnit>,
 	context: ScaleContext,
-	rungs: ReadonlyMap<string, Unit> = ladderUnits(units),
+	rungs: ReadonlyMap<string, ScalingUnit> = ladderUnits(units),
 ): ScaledLine {
 	const unit = units.find(({ _id }) => _id === ingredient.unit?._ref);
 	const behaviour: Behaviour = ingredient.scaling?.behaviour ?? "linear";
@@ -176,7 +181,7 @@ export function scaleLine(
 }
 
 /** The factor one ingredient's grams follow in the baker's table. */
-function gramsFactor(ingredient: Ingredient, context: ScaleContext): number {
+function gramsFactor(ingredient: ScalingIngredient, context: ScaleContext): number {
 	const behaviour = ingredient.scaling?.behaviour ?? "linear";
 	if (behaviour === "fixed") {
 		return 1;
@@ -191,16 +196,16 @@ type PanOption = Readonly<{
 	slug: string | undefined;
 	label: string;
 	note: string | undefined;
-	vessel: Vessel | undefined;
+	vessel: ScalingVessel | undefined;
 	sizeFactor: number;
 	bottomAreaFactor: number;
 }>;
 
-function vesselSlug(vessel: Vessel): string {
+function vesselSlug(vessel: ScalingVessel): string {
 	return vessel.slug?.current ?? vessel._id;
 }
 
-function panOptions(scaling: RecipeScaling, vessels: ReadonlyArray<Vessel>): PanOption[] {
+function panOptions(scaling: RecipeScalingSettings, vessels: ReadonlyArray<ScalingVessel>): PanOption[] {
 	const byId = new Map(vessels.map((vessel) => [vessel._id, vessel]));
 	const base = scaling.baseVessel?._ref ? byId.get(scaling.baseVessel._ref) : undefined;
 	const baseDims: VesselDimensions | undefined = base ? toVesselDimensions(base) : undefined;
@@ -274,7 +279,7 @@ function notesFor(
 	growth: Growth,
 	context: ScaleContext,
 	pan: PanOption,
-	scaling: RecipeScaling,
+	scaling: RecipeScalingSettings,
 	isBase: boolean,
 ): string[] {
 	if (isBase) {
@@ -302,9 +307,9 @@ function notesFor(
  * Pass stega-clean data: amounts and units are parsed and compared.
  */
 export function buildScalingModel(
-	recipe: Recipe,
-	units: ReadonlyArray<Unit>,
-	vessels: ReadonlyArray<Vessel>,
+	recipe: ScalingRecipe,
+	units: ReadonlyArray<ScalingUnit>,
+	vessels: ReadonlyArray<ScalingVessel>,
 ): ScalingModel | undefined {
 	const scaling = recipe.scaling;
 	if (scaling?.enabled !== true) {
