@@ -181,6 +181,63 @@ describe("buildScalingModel", () => {
 	});
 });
 
+describe("buildScalingModel with other pots", () => {
+	const smallPot = vessel("small", {
+		name: "Small pot",
+		slug: { _type: "slug", current: "small" },
+		shape: "round",
+		diameter: 8,
+		capacity: 5,
+		maxFill: 75,
+	});
+	const bigPot = vessel("big", {
+		name: "Big pot",
+		slug: { _type: "slug", current: "big" },
+		shape: "round",
+		diameter: 10,
+		capacity: 8,
+		maxFill: 75,
+	});
+
+	it("always offers the recipe as written, even when it overfills the pot", () => {
+		const model = buildScalingModel(
+			recipe({
+				enabled: true,
+				growth: "sameVessel",
+				baseVessel: ref("small") as never,
+				batchVolume: 4,
+				multipliers: [0.5, 1],
+			}),
+			units,
+			[smallPot],
+		);
+		assert.ok(model?.variants[model.baseKey]);
+		assert.ok(model?.variants[variantKey(undefined, 0.5)]);
+	});
+
+	it("offers another pot for a same-vessel recipe, checked against its own capacity", () => {
+		const model = buildScalingModel(
+			recipe({
+				enabled: true,
+				growth: "sameVessel",
+				baseVessel: ref("small") as never,
+				batchVolume: 2,
+				multipliers: [1, 2],
+				vesselOptions: [{ _type: "vesselOption", _key: "b", vessel: ref("big") as never, factor: 1.5 }],
+			}),
+			units,
+			[smallPot, bigPot],
+		);
+		assert.ok(model);
+		// The big pot holds 6 qt at 75%; 1x there is 3 qt and fits, 2x is 6 qt and fits exactly.
+		assert.ok(model.variants[variantKey("big", 1)]);
+		assert.ok(model.variants[variantKey("big", 2)]);
+		assert.equal(model.variants[variantKey("big", 1)]?.lines.flour?.amount, "518");
+		// The small pot holds 3.75 qt: 2x (4 qt) doesn't fit.
+		assert.equal(model.variants[variantKey(undefined, 2)], undefined);
+	});
+});
+
 describe("multiplierLabel", () => {
 	it("writes fractions", () => {
 		assert.equal(multiplierLabel(0.5), "1/2x");

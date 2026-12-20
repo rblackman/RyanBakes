@@ -216,10 +216,6 @@ function panOptions(scaling: RecipeScaling, vessels: ReadonlyArray<Vessel>): Pan
 		},
 	];
 
-	if (scaling.growth === "sameVessel") {
-		return options;
-	}
-
 	for (const option of scaling.vesselOptions ?? []) {
 		const vessel = option.vessel?._ref ? byId.get(option.vessel._ref) : undefined;
 		if (!vessel || vessel._id === base?._id) {
@@ -257,6 +253,8 @@ function fits(growth: Growth, multiplier: number, pan: PanOption, batchVolume: n
 	if (!vessel || batchVolume === undefined || batchVolume <= 0) {
 		return true;
 	}
+	// Another pot holds the batch grown by its size difference.
+	const volume = batchVolume * pan.sizeFactor;
 	const dims = toVesselDimensions(vessel);
 	const capacity =
 		typeof vessel.capacity === "number" && vessel.capacity > 0
@@ -268,7 +266,7 @@ function fits(growth: Growth, multiplier: number, pan: PanOption, batchVolume: n
 		return true;
 	}
 	const maxFill = typeof vessel.maxFill === "number" ? vessel.maxFill / 100 : defaultMaxFill;
-	return multiplier <= maxBatchMultiplier({ capacityQuarts: capacity, maxFill, batchVolumeQuarts: batchVolume });
+	return multiplier <= maxBatchMultiplier({ capacityQuarts: capacity, maxFill, batchVolumeQuarts: volume });
 }
 
 function notesFor(
@@ -324,7 +322,9 @@ export function buildScalingModel(
 	const variants: Record<string, ScaleVariant> = {};
 	for (const pan of pans) {
 		for (const multiplier of multipliers) {
-			if (!fits(growth, multiplier, pan, batchVolume)) {
+			const isBase = pan.slug === undefined && multiplier === 1;
+			// The recipe as written is always offered, even when the Studio warned that it overfills.
+			if (!isBase && !fits(growth, multiplier, pan, batchVolume)) {
 				continue;
 			}
 			const context = buildScaleContext({
@@ -333,7 +333,6 @@ export function buildScalingModel(
 				sizeFactor: pan.sizeFactor,
 				bottomAreaFactor: pan.bottomAreaFactor,
 			});
-			const isBase = pan.slug === undefined && multiplier === 1;
 			const lines: Record<string, ScaledLine> = {};
 			const factors: Record<string, number> = {};
 			for (const ingredient of ingredients) {

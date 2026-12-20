@@ -45,7 +45,7 @@
 	opacity: 0.5;
 }
 
-.choice:hover:not(:disabled) {
+.choice:hover:not(:disabled, [aria-pressed="true"]) {
 	background: var(--secondary-light);
 }
 

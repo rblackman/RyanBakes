@@ -126,8 +126,12 @@ function Calculator({ start, names }: CalculatorProps) {
  * and pan picked above. Edits stay in the calculator and don't change the ingredient list.
  */
 export default function DoughCalculator({ ingredients }: Props) {
-	const { variant } = useScale();
+	const { model, variant } = useScale();
 	const scaled = useScaledVariant();
+	// Only recipes that turn scaling on get the calculator, so the rest render as before.
+	if (!model) {
+		return null;
+	}
 	const weighed = weigh(ingredients, scaled?.factors);
 	const lines = toDoughLines(
 		weighed.map(({ key, grams, isFlour, countsTowardHydration, hydrationFactor }) => ({

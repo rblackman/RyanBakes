@@ -2,7 +2,7 @@
 
 import { variantKey } from "@helpers/scaling/keys";
 import type { ScaleVariant, ScalingModel } from "@helpers/scaling/types";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, type ReactNode, Suspense, useCallback, useContext, useMemo } from "react";
 
 type ScaleState = Readonly<{
@@ -28,7 +28,6 @@ type Props = Readonly<{ model: ScalingModel | undefined; children: ReactNode }>;
 
 function FromSearchParams({ model, children }: Props & Readonly<{ model: ScalingModel }>) {
 	const searchParams = useSearchParams();
-	const router = useRouter();
 	const pathname = usePathname();
 
 	const scale = Number(searchParams.get("scale") ?? "1");
@@ -47,9 +46,11 @@ function FromSearchParams({ model, children }: Props & Readonly<{ model: Scaling
 				params.set("pan", panSlug);
 			}
 			const query = params.toString();
-			router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+			// Every choice is already on the page, so update the address without a navigation or a server
+			// request. Next.js keeps useSearchParams in step with replaceState.
+			window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
 		},
-		[pathname, router, searchParams],
+		[pathname, searchParams],
 	);
 
 	const state = useMemo(() => ({ model, variant, choose }), [model, variant, choose]);
