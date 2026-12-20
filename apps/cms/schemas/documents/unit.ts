@@ -93,6 +93,16 @@ export default defineType({
 			validation: (Rule) => Rule.positive(),
 		}),
 		defineField({
+			name: "grams",
+			title: "Grams in one",
+			type: "number",
+			description:
+				"For weight units, so amounts can switch to grams (ounces 28.35, pounds 453.59). Optional for grams, ounces, pounds and kilograms, which are known by name.",
+			fieldset: "scaling",
+			hidden: ({ document }) => (document as { kind?: string } | undefined)?.kind !== "weight",
+			validation: (Rule) => Rule.positive(),
+		}),
+		defineField({
 			name: "rounding",
 			title: "Rounding when scaled",
 			type: "string",
@@ -114,8 +124,8 @@ export default defineType({
 	fieldsets: [
 		{
 			name: "scaling",
-			title: "Scaling",
-			description: "Used when a recipe has scaling turned on.",
+			title: "Scaling and conversion",
+			description: "Used when a recipe is scaled, or switched between grams and cups.",
 			options: { collapsible: true, collapsed: false },
 		},
 	],

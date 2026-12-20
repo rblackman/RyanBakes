@@ -18,6 +18,8 @@ export type ScalingUnit = Readonly<{
 	noCount?: boolean | undefined;
 	kind?: "weight" | "volume" | "count" | "none" | undefined;
 	milliliters?: number | undefined;
+	/** Grams in one, for weight units. Optional: grams, ounces, pounds and kilograms are known by name. */
+	grams?: number | undefined;
 	rounding?: RoundingRule | undefined;
 }>;
 
@@ -26,7 +28,14 @@ export type ScalingIngredient = Readonly<{
 	name?: string | undefined;
 	amount?: string | undefined;
 	unit?: Reference | undefined;
-	scaling?: Readonly<{ behaviour?: Behaviour | undefined; gramsEach?: number | undefined }> | undefined;
+	scaling?:
+		| Readonly<{
+				behaviour?: Behaviour | undefined;
+				gramsEach?: number | undefined;
+				/** How much one cup of the ingredient weighs, so cups can show as grams and back. */
+				gramsPerCup?: number | undefined;
+		  }>
+		| undefined;
 }>;
 
 export type ScalingVessel = VesselFields &
@@ -79,7 +88,15 @@ export type ScaledLine = Readonly<{
 	toTaste: boolean;
 	/** The weight of a rounded count, such as "72 g" for 1.44 eggs. */
 	grams?: string | undefined;
+	/** The same amount in grams or in cups and spoons, where the ingredient has what the conversion needs. */
+	alternates?: LineAlternates | undefined;
 }>;
+
+/** The measuring systems a reader can switch the ingredient list to, besides the recipe as written. */
+export type UnitSystem = "grams" | "volume";
+
+/** One ingredient's amount in each other measuring system it converts to. */
+export type LineAlternates = Readonly<Partial<Record<UnitSystem, ScaledLine>>>;
 
 export type ScaleVariant = Readonly<{
 	key: string;
