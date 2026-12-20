@@ -1,0 +1,62 @@
+.calculator {
+	max-width: 40rem;
+	margin: var(--space-4) 0 var(--space-5);
+}
+
+.calculator summary {
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.intro {
+	color: var(--text-muted);
+}
+
+.fields {
+	display: grid;
+	grid-template-columns: auto minmax(6rem, 10rem);
+	gap: var(--space-2) var(--space-3);
+	align-items: center;
+	margin: 0 0 var(--space-4);
+}
+
+.fields input,
+.percent {
+	width: 100%;
+	min-height: 2.25rem;
+	padding: var(--space-1) var(--space-2);
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	background: var(--surface);
+	border: 1px solid var(--neutral-600);
+	border-radius: var(--radius-sm);
+}
+
+.percent {
+	max-width: 6rem;
+}
+
+.hydration {
+	color: var(--text-muted);
+}
+
+.hydration strong {
+	color: var(--text);
+}
+
+.reset {
+	min-height: 2.5rem;
+	margin-top: var(--space-3);
+	padding: var(--space-1) var(--space-3);
+	font: inherit;
+	color: var(--text);
+	background: var(--surface);
+	border: 1px solid var(--neutral-600);
+	border-radius: var(--radius);
+	cursor: pointer;
+}
+
+.reset:hover {
+	background: var(--secondary-light);
+}

@@ -1,3 +1,4 @@
+import ScaledServes from "@components/features/scaling/scaled-serves";
 import { Fragment, type ReactNode } from "react";
 import styles from "./recipe-meta.module.css";
 import Temp from "./temp";
@@ -54,7 +55,9 @@ export default function RecipeMeta({ preheat, bakeTime, totalTime, serves }: Pro
 		elements.push(
 			<Fragment key="serves">
 				<dt>Serves</dt>
-				<dd>{serves}</dd>
+				<dd>
+					<ScaledServes>{serves}</ScaledServes>
+				</dd>
 			</Fragment>,
 		);
 	}

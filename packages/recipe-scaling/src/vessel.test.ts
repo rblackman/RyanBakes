@@ -5,6 +5,7 @@ import {
 	maxBatchMultiplier,
 	sizeFactor,
 	topArea,
+	toVesselDimensions,
 	type VesselDimensions,
 	volumeQuarts,
 } from "./vessel";
@@ -60,5 +61,19 @@ describe("maxBatchMultiplier", () => {
 			maxBatchMultiplier({ capacityQuarts: 6, maxFill: 0.75, batchVolumeQuarts: 0 }),
 			Number.POSITIVE_INFINITY,
 		);
+	});
+});
+
+describe("toVesselDimensions", () => {
+	it("reads round and rectangular pans and skips incomplete ones", () => {
+		assert.deepEqual(toVesselDimensions({ shape: "round", diameter: 12, depth: 2.5, bottomDiameter: null }), {
+			shape: "round",
+			diameter: 12,
+			bottomDiameter: undefined,
+			depth: 2.5,
+		});
+		assert.equal(toVesselDimensions({ shape: "rectangle", length: 14 }), undefined);
+		assert.equal(toVesselDimensions({ shape: "round" }), undefined);
+		assert.equal(toVesselDimensions({ shape: "rectangle", length: 14, width: 10 })?.shape, "rectangle");
 	});
 });

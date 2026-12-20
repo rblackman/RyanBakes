@@ -1,4 +1,10 @@
-import { checkAmountText, maxBatchMultiplier, type VesselDimensions, volumeQuarts } from "@ryan-bakes/recipe-scaling";
+import {
+	checkAmountText,
+	maxBatchMultiplier,
+	toVesselDimensions,
+	type VesselDimensions,
+	volumeQuarts,
+} from "@ryan-bakes/recipe-scaling";
 import type { CustomValidator } from "sanity";
 import blockToString from "./blockToString";
 
@@ -216,33 +222,7 @@ function refId(reference: Reference): string | undefined {
 
 /** Pan geometry from a vessel document, or undefined when its size isn't filled in. */
 export function vesselDimensions(vessel: VesselDocument): VesselDimensions | undefined {
-	if (vessel.shape === "round" && typeof vessel.diameter === "number" && vessel.diameter > 0) {
-		return {
-			shape: "round",
-			diameter: vessel.diameter,
-			bottomDiameter: vessel.bottomDiameter,
-			depth: vessel.depth,
-		};
-	}
-
-	if (
-		vessel.shape === "rectangle" &&
-		typeof vessel.length === "number" &&
-		vessel.length > 0 &&
-		typeof vessel.width === "number" &&
-		vessel.width > 0
-	) {
-		return {
-			shape: "rectangle",
-			length: vessel.length,
-			width: vessel.width,
-			bottomLength: vessel.bottomLength,
-			bottomWidth: vessel.bottomWidth,
-			depth: vessel.depth,
-		};
-	}
-
-	return undefined;
+	return toVesselDimensions(vessel);
 }
 
 function formatMultiplier(value: number): string {

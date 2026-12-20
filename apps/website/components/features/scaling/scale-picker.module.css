@@ -1,0 +1,63 @@
+.picker {
+	display: grid;
+	gap: var(--space-2);
+	max-width: 40rem;
+	margin: var(--space-2) 0 var(--space-4);
+}
+
+.group {
+	display: flex;
+	flex-flow: row wrap;
+	align-items: center;
+	gap: var(--space-2);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+/* A legend sits outside the flex layout unless floated; this keeps it inline with the buttons. */
+.label {
+	float: inline-start;
+	min-width: 3.5rem;
+	padding: 0;
+	font-size: var(--font-size-sm);
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.choice {
+	min-height: 2.5rem;
+	padding: var(--space-1) var(--space-3);
+	font: inherit;
+	color: var(--text);
+	background: var(--surface);
+	border: 1px solid var(--neutral-600);
+	border-radius: var(--radius);
+	cursor: pointer;
+	transition:
+		background-color var(--animation-duration) ease-in-out,
+		border-color var(--animation-duration) ease-in-out;
+}
+
+.choice:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.choice:hover:not(:disabled) {
+	background: var(--secondary-light);
+}
+
+.choice[aria-pressed="true"] {
+	color: var(--surface);
+	background: var(--secondary-dark);
+	border-color: var(--secondary-dark);
+}
+
+.notes {
+	margin: 0;
+	padding-left: var(--space-4);
+	font-size: var(--font-size-sm);
+	color: var(--text-muted);
+}

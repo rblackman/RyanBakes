@@ -40,6 +40,8 @@ export {
 	type SizeBasis,
 	sizeFactor,
 	topArea,
+	toVesselDimensions,
 	type VesselDimensions,
+	type VesselFields,
 	volumeQuarts,
 } from "./vessel";

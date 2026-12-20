@@ -1,21 +1,21 @@
-import Heading from "@components/ui/heading";
+"use client";
+
+import { useScaledVariant } from "@components/features/scaling/scale-context";
 import table from "@components/ui/table/table.module.css";
-import type { BakerPercentageEntry } from ".";
 import styles from "./baker-table.module.css";
+import { type BakerPercentageEntry, type WeighedEntry, weigh } from "./types";
 
 type Props = Readonly<{
-	heading: string;
-	headingLevel?: 2 | 3;
-	ingredients: BakerPercentageEntry[];
+	ingredients: ReadonlyArray<BakerPercentageEntry>;
 }>;
 
-function calculateTotalFlourWeight(ingredients: BakerPercentageEntry[]): number {
+function calculateTotalFlourWeight(ingredients: ReadonlyArray<WeighedEntry>): number {
 	return ingredients.reduce((sum, ingredient) => {
 		return ingredient.isFlour ? sum + ingredient.grams : sum;
 	}, 0);
 }
 
-function calculateTotalHydration(ingredients: BakerPercentageEntry[], totalFlourWeight: number): number {
+function calculateTotalHydration(ingredients: ReadonlyArray<WeighedEntry>, totalFlourWeight: number): number {
 	if (totalFlourWeight === 0) {
 		// don't divide by zero
 		return 0;
@@ -33,7 +33,7 @@ function calculateTotalHydration(ingredients: BakerPercentageEntry[], totalFlour
 	);
 }
 
-function ingredientCompare(a: BakerPercentageEntry, b: BakerPercentageEntry): number {
+function ingredientCompare(a: WeighedEntry, b: WeighedEntry): number {
 	// First: flour ingredients come first
 	if (a.isFlour && !b.isFlour) {
 		return -1;
@@ -55,14 +55,16 @@ function ingredientCompare(a: BakerPercentageEntry, b: BakerPercentageEntry): nu
 	return a.name.localeCompare(b.name);
 }
 
-export default function BakersPercentageTable({ heading, headingLevel = 2, ingredients }: Props) {
-	const totalFlourWeight = calculateTotalFlourWeight(ingredients);
-	const totalHydration = calculateTotalHydration(ingredients, totalFlourWeight);
-	const sorted = [...ingredients].sort(ingredientCompare);
+/** The baker's table for the reader's batch and pan choice. */
+export default function BakersPercentageTable({ ingredients }: Props) {
+	const variant = useScaledVariant();
+	const weighed = weigh(ingredients, variant?.factors);
+	const totalFlourWeight = calculateTotalFlourWeight(weighed);
+	const totalHydration = calculateTotalHydration(weighed, totalFlourWeight);
+	const sorted = [...weighed].sort(ingredientCompare);
 
 	return (
 		<>
-			<Heading level={headingLevel}>{heading}</Heading>
 			<p className={styles.hydration}>
 				<strong>{totalHydration.toFixed(1)}%</strong> hydration
 			</p>

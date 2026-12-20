@@ -1,3 +1,4 @@
+import ScaledAmount from "@components/features/scaling/scaled-amount";
 import table from "@components/ui/table/table.module.css";
 import type { Ingredient as IngredientType, Unit } from "@ryan-bakes/sanity-types";
 import type Keyed from "@t/keyed";
@@ -10,7 +11,7 @@ type Props = Readonly<{
 }>;
 
 export default function IngredientRow({ ingredient, units }: Props) {
-	const { name, amount, unit, notes } = ingredient;
+	const { _key, name, amount, unit, notes } = ingredient;
 
 	return (
 		<tr>
@@ -18,7 +19,13 @@ export default function IngredientRow({ ingredient, units }: Props) {
 				{name ?? ""}
 				{notes && notes.length > 0 && <span className={styles.note}> ({notes})</span>}
 			</td>
-			<td className={table.nowrap}>{unit && <IngredientAmount amount={amount ?? ""} unit={unit} units={units} />}</td>
+			<td className={table.nowrap}>
+				{unit && (
+					<ScaledAmount ingredientKey={_key}>
+						<IngredientAmount amount={amount ?? ""} unit={unit} units={units} />
+					</ScaledAmount>
+				)}
+			</td>
 		</tr>
 	);
 }
