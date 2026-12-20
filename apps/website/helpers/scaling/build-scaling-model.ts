@@ -44,7 +44,7 @@ function formatValue(value: number, unit: Unit | undefined, rule: RoundingRule):
 	if (unit?.display === "Fraction" && !decimals) {
 		return formatAsFraction(value);
 	}
-	return toDecimalText(value, rule === "none" ? 2 : 4);
+	return toDecimalText(value);
 }
 
 function ruleFor(unit: Unit | undefined): RoundingRule {

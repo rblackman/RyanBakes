@@ -41,8 +41,9 @@ export default function ScalePicker() {
 				<fieldset className={styles.group}>
 					<legend className={styles.label}>Pan</legend>
 					{model.pans.map((pan) => {
-						// Keep the batch size when it fits the new pan; otherwise fall back to 1x.
-						const multiplier = isOn(pan.slug, variant.multiplier) ? variant.multiplier : 1;
+						// Keep the batch size when it fits the new pan; otherwise 1x, or the first size that fits.
+						const multiplier =
+							[variant.multiplier, 1, ...model.multipliers].find((value) => isOn(pan.slug, value)) ?? 1;
 						return (
 							<button
 								key={pan.slug ?? "base"}

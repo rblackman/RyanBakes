@@ -110,6 +110,16 @@ describe("scaleLine", () => {
 		assert.equal(pinch.amount, "Pinch");
 	});
 
+	it("keeps small amounts in units that don't round", () => {
+		const loose = unit("loose", { name: "Drop", abbreviation: "drop", display: "Decimal", rounding: "none" });
+		const line = scaleLine(
+			ingredient("d", { amount: "0.01", unit: ref("loose") }),
+			[...units, loose],
+			buildScaleContext({ growth: "sameVessel", multiplier: 0.5 }),
+		);
+		assert.equal(line.amount, "0.005");
+	});
+
 	it("starts low with a range", () => {
 		const chili = ingredient("c", { amount: "1", unit: ref("tsp"), scaling: { behaviour: "startLow" } });
 		const line = scaleLine(chili, units, buildScaleContext({ growth: "sameVessel", multiplier: 2 }));
