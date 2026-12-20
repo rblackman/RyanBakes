@@ -41,16 +41,16 @@ export default defineType({
 			title: "Grams per cup",
 			type: "number",
 			description: "What one level US cup weighs. For things measured by volume.",
-			validation: (Rule) =>
-				Rule.positive()
-					.custom((value, context) => {
-						const document = context.document as { gramsEach?: number } | undefined;
-						if (typeof value !== "number" && typeof document?.gramsEach !== "number") {
-							return "Fill in grams per cup or grams each, so recipes can convert it.";
-						}
-						return true;
-					})
-					.warning(),
+			validation: (Rule) => [
+				Rule.positive(),
+				Rule.custom((value, context) => {
+					const document = context.document as { gramsEach?: number } | undefined;
+					if (typeof value !== "number" && typeof document?.gramsEach !== "number") {
+						return "Fill in grams per cup or grams each, so recipes can convert it.";
+					}
+					return true;
+				}).warning(),
+			],
 		}),
 		defineField({
 			name: "gramsEach",
