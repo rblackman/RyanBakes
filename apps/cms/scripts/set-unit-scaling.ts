@@ -21,7 +21,7 @@ type UnitDocument = {
 	noUnit?: boolean | null;
 	noCount?: boolean | null;
 	kind?: string;
-	milliliters?: number;
+	milliliters?: number | null;
 	rounding?: string;
 };
 
@@ -78,7 +78,7 @@ async function main() {
 		if (!unit.rounding) {
 			set.rounding = plan.rounding;
 		}
-		if (plan.milliliters !== undefined && unit.milliliters === undefined) {
+		if (plan.milliliters !== undefined && typeof unit.milliliters !== "number") {
 			set.milliliters = plan.milliliters;
 		}
 
@@ -90,7 +90,8 @@ async function main() {
 
 		changes += 1;
 		console.log(`  ${unit.name}: ${fields.map(([key, value]) => `${key} = ${value}`).join(", ")}`);
-		transaction.patch(unit._id, (patch) => patch.set(set));
+		// setIfMissing, so a value an editor adds after the fetch above is kept.
+		transaction.patch(unit._id, (patch) => patch.setIfMissing(set));
 	}
 
 	if (unknown.length > 0) {

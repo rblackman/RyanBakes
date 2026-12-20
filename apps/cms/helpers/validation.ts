@@ -154,12 +154,19 @@ export function isScalingEnabled(document: unknown): boolean {
 	return (document as ScalingDocument)?.scaling?.enabled === true;
 }
 
+type IngredientParent = { scaling?: { behaviour?: unknown } } | undefined;
+
 /**
  * Warns about amounts that only made sense unscaled: "0" stood in for "to taste", and stays 0 when
- * the recipe is scaled. Only checked once the recipe turns scaling on.
+ * the recipe is scaled. Only checked once the recipe turns scaling on, and cleared once the
+ * ingredient's behaviour is To taste.
  */
 export const warnOnScalingSentinel: CustomValidator<string | undefined> = (amount, context) => {
 	if (!isScalingEnabled(context.document)) {
+		return true;
+	}
+
+	if ((context.parent as IngredientParent)?.scaling?.behaviour === "toTaste") {
 		return true;
 	}
 
@@ -180,7 +187,7 @@ type RecipeScaling =
 			batchVolume?: unknown;
 			multipliers?: unknown;
 			sizeBasis?: unknown;
-			vesselOptions?: Array<{ vessel?: Reference } | undefined>;
+			vesselOptions?: Array<{ vessel?: Reference; factor?: unknown } | undefined>;
 	  }
 	| undefined;
 
@@ -262,22 +269,31 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 	}
 
 	const baseId = refId(scaling.baseVessel);
-	const optionIds = (scaling.vesselOptions ?? []).flatMap((option) => {
+	if (!baseId && scaling.growth === "sameVessel") {
+		return "Pick the pot this recipe is made in, so batch sizes can be capped.";
+	}
+
+	const options = (scaling.vesselOptions ?? []).flatMap((option) => {
 		const id = refId(option?.vessel);
-		return id ? [id] : [];
+		return id ? [{ id, overridden: typeof option?.factor === "number" && option.factor > 0 }] : [];
 	});
-	const ids = [baseId, ...optionIds].filter((id): id is string => id !== undefined);
+	const ids = [baseId, ...options.map((option) => option.id)].filter((id): id is string => id !== undefined);
 	if (ids.length === 0) {
-		return scaling.growth === "sameVessel"
-			? "Pick the pot this recipe is made in, so batch sizes can be capped."
-			: true;
+		return true;
 	}
 
 	const client = context.getClient({ apiVersion });
 	const vessels = await client.fetch<VesselDocument[]>(vesselsQuery, {
 		ids: ids.flatMap((id) => [id, `drafts.${id}`]),
 	});
-	const byId = new Map(vessels.map((vessel) => [vessel._id.replace(/^drafts\./, ""), vessel]));
+	// A draft holds the newest values, so it wins over the published vessel whatever order they come back in.
+	const byId = new Map<string, VesselDocument>();
+	for (const vessel of vessels) {
+		const id = vessel._id.replace(/^drafts\./, "");
+		if (vessel._id.startsWith("drafts.") || !byId.has(id)) {
+			byId.set(id, vessel);
+		}
+	}
 	const base = baseId ? byId.get(baseId) : undefined;
 	const largest = Math.max(...multipliers);
 
@@ -306,9 +322,12 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 		}
 	}
 
-	if (scaling.sizeBasis === "volume") {
-		const missingDepth = ids
-			.map((id) => byId.get(id))
+	// Only pans compared by size need a depth: an option with its own factor skips the size math, and
+	// the base pan matters only when some option is compared against it.
+	const comparedIds = options.filter((option) => !option.overridden).map((option) => option.id);
+	if (scaling.sizeBasis === "volume" && comparedIds.length > 0) {
+		const missingDepth = [baseId, ...comparedIds]
+			.map((id) => (id ? byId.get(id) : undefined))
 			.find((vessel) => vessel !== undefined && !(typeof vessel.depth === "number" && vessel.depth > 0));
 		if (missingDepth) {
 			return `Comparing pans by volume needs a depth on ${missingDepth.name ?? "every pan"}.`;

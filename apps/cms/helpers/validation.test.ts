@@ -12,9 +12,9 @@ import {
 type Vessel = Record<string, unknown> & { _id: string };
 
 /** A validation context with just what these validators read: the document and a client that answers one query. */
-function contextWith(document: unknown, vessels: Vessel[] = []): ValidationContext {
+function contextWith(document: unknown, vessels: Vessel[] = [], parent?: unknown): ValidationContext {
 	const client = { fetch: async () => vessels };
-	return { document, getClient: () => client } as unknown as ValidationContext;
+	return { document, parent, getClient: () => client } as unknown as ValidationContext;
 }
 
 const scalingOn = { scaling: { enabled: true } };
@@ -64,6 +64,11 @@ describe("warnOnScalingSentinel", () => {
 		assert.match(String(await warnOnScalingSentinel("0", contextWith(scalingOn))), /To taste/);
 		assert.equal(await warnOnScalingSentinel("0", contextWith(scalingOff)), true);
 		assert.equal(await warnOnScalingSentinel("2", contextWith(scalingOn)), true);
+	});
+
+	it("clears once the ingredient is set to To taste", async () => {
+		const parent = { scaling: { behaviour: "toTaste" } };
+		assert.equal(await warnOnScalingSentinel("0", contextWith(scalingOn, [], parent)), true);
 	});
 });
 
@@ -124,13 +129,45 @@ describe("validateScalingSetup", () => {
 			enabled: true,
 			growth: "addVessels",
 			baseVessel: { _ref: "lloyd" },
+			vesselOptions: [{ vessel: { _ref: "misen" } }],
 			multipliers: [1],
 			sizeBasis: "volume",
 		};
 		assert.match(
-			String(await validateScalingSetup(scaling, contextWith({}, [lloyd]))),
+			String(await validateScalingSetup(scaling, contextWith({}, [lloyd, misen]))),
 			/needs a depth on Lloyd 12-inch/,
 		);
+	});
+
+	it("asks for the pot when a same-vessel recipe has only other pans", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "sameVessel",
+			vesselOptions: [{ vessel: { _ref: "misen" } }],
+			multipliers: [1],
+		};
+		assert.match(String(await validateScalingSetup(scaling, contextWith({}, [misen]))), /^Pick the pot/);
+	});
+
+	it("goes by the draft pan whatever order the query returns", async () => {
+		const scaling = { enabled: true, growth: "addVessels", baseVessel: { _ref: "lloyd" }, multipliers: [1, 2] };
+		const published = { ...lloyd, owned: 2 };
+		const draft = { ...lloyd, _id: "drafts.lloyd", owned: 1 };
+		const expected = "2x needs 2 of Lloyd 12-inch, and you own 1.";
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [draft, published])), expected);
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [published, draft])), expected);
+	});
+
+	it("skips the depth check for pans with their own factor", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "addVessels",
+			baseVessel: { _ref: "lloyd" },
+			vesselOptions: [{ vessel: { _ref: "misen" }, factor: 1.5 }],
+			multipliers: [1],
+			sizeBasis: "volume",
+		};
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloyd, misen])), true);
 	});
 
 	it("passes a sound setup and anything with scaling off", async () => {
