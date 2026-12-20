@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { parseGrams, parseMeasure, weightValues } from "./weights";
+
+describe("parseMeasure", () => {
+	it("reads cups and spoons", () => {
+		assert.deepEqual(parseMeasure("1 cup"), { kind: "volume", cups: 1 });
+		assert.deepEqual(parseMeasure("1/4 cup"), { kind: "volume", cups: 0.25 });
+		assert.deepEqual(parseMeasure("2 tablespoons"), { kind: "volume", cups: 0.125 });
+		assert.deepEqual(parseMeasure("1/2 teaspoon"), { kind: "volume", cups: 1 / 96 });
+		assert.deepEqual(parseMeasure("1 1/4 cups"), { kind: "volume", cups: 1.25 });
+	});
+
+	it("goes by the words before any parentheses", () => {
+		assert.deepEqual(parseMeasure("8 tablespoons (1/2 cup)"), { kind: "volume", cups: 0.5 });
+		assert.deepEqual(parseMeasure("1 cup (6 to 7 crackers)"), { kind: "volume", cups: 1 });
+	});
+
+	it("reads counts and skips text with no number", () => {
+		assert.deepEqual(parseMeasure("1 large"), { kind: "count", count: 1, label: "large" });
+		assert.deepEqual(parseMeasure("2 sticks"), { kind: "count", count: 2, label: "sticks" });
+		assert.equal(parseMeasure("a pinch"), undefined);
+		assert.equal(parseMeasure(""), undefined);
+	});
+});
+
+describe("parseGrams", () => {
+	it("reads numbers and ranges", () => {
+		assert.deepEqual(parseGrams("57"), { min: 57, max: 57 });
+		assert.deepEqual(parseGrams("140 to 170"), { min: 140, max: 170 });
+		assert.deepEqual(parseGrams("140-170"), { min: 140, max: 170 });
+		assert.deepEqual(parseGrams(113), { min: 113, max: 113 });
+		assert.equal(parseGrams("about 50"), undefined);
+		assert.equal(parseGrams("170 to 140"), undefined);
+	});
+});
+
+describe("weightValues", () => {
+	it("works out grams per cup", () => {
+		assert.deepEqual(weightValues("1/2 cup", "57"), { gramsPerCup: 114, approximate: false });
+		assert.deepEqual(weightValues("8 tablespoons (1/2 cup)", 113), { gramsPerCup: 226, approximate: false });
+		assert.deepEqual(weightValues("1 teaspoon", "4"), { gramsPerCup: 192, approximate: false });
+	});
+
+	it("uses the middle of a range and marks it approximate", () => {
+		assert.deepEqual(weightValues("1 cup", "140 to 170"), { gramsPerCup: 155, approximate: true });
+	});
+
+	it("gives grams each for counts", () => {
+		assert.deepEqual(weightValues("1 large", "50"), { gramsEach: 50, approximate: false });
+		assert.deepEqual(weightValues("6 crackers", "28"), { gramsEach: 4.67, approximate: false });
+	});
+
+	it("gives nothing without a measure or a weight", () => {
+		assert.equal(weightValues("a handful", "30"), undefined);
+		assert.equal(weightValues("1 cup", ""), undefined);
+	});
+});

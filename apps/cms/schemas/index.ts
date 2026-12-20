@@ -1,4 +1,5 @@
 import aboutPage from "./documents/aboutPage";
+import ingredientWeight from "./documents/ingredientWeight";
 import navItem from "./documents/navItem";
 import page from "./documents/page";
 import recipe from "./documents/recipe";
@@ -37,6 +38,7 @@ export const schemaTypes = [
 	siteConfig,
 	unit,
 	vessel,
+	ingredientWeight,
 	tagsPage,
 	recipesPage,
 	page,

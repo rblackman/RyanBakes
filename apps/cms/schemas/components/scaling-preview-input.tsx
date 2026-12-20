@@ -8,6 +8,7 @@ import {
 	type ScalingRecipe,
 	type ScalingUnit,
 	type ScalingVessel,
+	type ScalingWeight,
 	unitConversions,
 	variantKey,
 } from "@ryan-bakes/recipe-scaling";
@@ -18,9 +19,10 @@ import { type ObjectInputProps, useClient, useFormValue } from "sanity";
 // The drafts perspective needs API version 2025-02-19 or later.
 const apiVersion = "2025-02-19";
 const unitsQuery = `*[_type == "unit"]{_id, name, abbreviation, display, noUnit, noCount, kind, milliliters, grams, rounding}`;
+const weightsQuery = `*[_type == "ingredientWeight"]{_id, name, gramsPerCup, gramsEach, gramsMin, gramsMax}`;
 const vesselsQuery = `*[_type == "vessel"]{_id, name, slug, shape, diameter, bottomDiameter, length, width, bottomLength, bottomWidth, depth, capacity, maxFill, owned}`;
 
-type Lookups = Readonly<{ units: ScalingUnit[]; vessels: ScalingVessel[] }>;
+type Lookups = Readonly<{ units: ScalingUnit[]; vessels: ScalingVessel[]; weights: ScalingWeight[] }>;
 
 type LookupState =
 	| Readonly<{ status: "loading" }>
@@ -49,7 +51,7 @@ function useLookups(): LookupState {
 		}
 		setFollowing(true);
 		const subscription = client
-			.listen(`*[_type in ["unit", "vessel"]]`, {}, { includeResult: false, visibility: "query" })
+			.listen(`*[_type in ["unit", "vessel", "ingredientWeight"]]`, {}, { includeResult: false, visibility: "query" })
 			.subscribe({ next: () => setRound((value) => value + 1), error: () => setFollowing(false) });
 		return () => subscription.unsubscribe();
 	}, [client, listenRound]);
@@ -57,14 +59,18 @@ function useLookups(): LookupState {
 	useEffect(() => {
 		let cancelled = false;
 		const drafts = client.withConfig({ perspective: "drafts" });
-		// `round` changes on a retry or an edit to a unit or pan; reading it here loads again.
+		// `round` changes on a retry or an edit to a unit, pan or ingredient weight; reading it here loads again.
 		if (round < 0) {
 			return;
 		}
-		Promise.all([drafts.fetch<ScalingUnit[]>(unitsQuery), drafts.fetch<ScalingVessel[]>(vesselsQuery)])
-			.then(([units, vessels]) => {
+		Promise.all([
+			drafts.fetch<ScalingUnit[]>(unitsQuery),
+			drafts.fetch<ScalingVessel[]>(vesselsQuery),
+			drafts.fetch<ScalingWeight[]>(weightsQuery),
+		])
+			.then(([units, vessels, weights]) => {
 				if (!cancelled) {
-					setState({ status: "ready", lookups: { units, vessels }, following: true, retry });
+					setState({ status: "ready", lookups: { units, vessels, weights }, following: true, retry });
 				}
 			})
 			.catch(() => {
@@ -120,12 +126,13 @@ function ScalingPreview() {
 	const [selected, setSelected] = useState<string>();
 
 	const model = useMemo(
-		() => (document && lookups ? buildScalingModel(document, lookups.units, lookups.vessels) : undefined),
+		() =>
+			document && lookups ? buildScalingModel(document, lookups.units, lookups.vessels, lookups.weights) : undefined,
 		[document, lookups],
 	);
 
 	const conversions = useMemo(
-		() => (document && lookups ? unitConversions(document, lookups.units) : {}),
+		() => (document && lookups ? unitConversions(document, lookups.units, lookups.weights) : {}),
 		[document, lookups],
 	);
 

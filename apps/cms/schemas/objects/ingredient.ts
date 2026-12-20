@@ -96,11 +96,20 @@ export default defineType({
 					validation: (Rule) => Rule.positive(),
 				}),
 				defineField({
+					name: "weight",
+					title: "Weight from the list",
+					type: "reference",
+					to: [{ type: "ingredientWeight" }],
+					description:
+						"Optional: pick the ingredient from Ingredient weights so cups and grams can convert. Grams each or grams per cup on this line, if filled, win over it.",
+					options: { disableNew: true },
+				}),
+				defineField({
 					name: "gramsPerCup",
 					title: "Grams per cup",
 					type: "number",
 					description:
-						"Optional: what one level cup weighs (all-purpose flour about 120, sugar 200, water 236). Lets cups and spoons switch to grams, and grams to cups.",
+						"Optional: what one level cup weighs (all-purpose flour about 120, sugar 200, water 236), for this line only. Usually the weight from the list is enough.",
 					validation: (Rule) => Rule.positive(),
 				}),
 			],

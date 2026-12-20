@@ -34,8 +34,21 @@ export type ScalingIngredient = Readonly<{
 				gramsEach?: number | undefined;
 				/** How much one cup of the ingredient weighs, so cups can show as grams and back. */
 				gramsPerCup?: number | undefined;
+				/** A shared ingredient weight, used where the line sets no grams per cup or grams each of its own. */
+				weight?: Reference | undefined;
 		  }>
 		| undefined;
+}>;
+
+/** A shared ingredient weight: what a cup of the ingredient, or one counted item, weighs. */
+export type ScalingWeight = Readonly<{
+	_id: string;
+	name?: string | undefined;
+	gramsPerCup?: number | undefined;
+	gramsEach?: number | undefined;
+	/** The source's range, when it gave one; grams per cup or each is then its midpoint. */
+	gramsMin?: number | undefined;
+	gramsMax?: number | undefined;
 }>;
 
 export type ScalingVessel = VesselFields &
