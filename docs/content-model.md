@@ -36,7 +36,7 @@ draft mode) and a Dashboard.
 | Type          | Purpose                                     | Key fields                                                                                                                                  |
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recipe`      | A recipe page at `/recipe/[slug]`           | `title`, `slug`, `picture`, `commentary`, `preheat` (°F), `bakeTime` and `totalTime` (minutes), `serves`, optional `source` (`author`, `url`: the original recipe, credited on the page), `ingredients[]`, `steps[]`, `tags[]`, `showBakerPercentage`; Scaling group: optional `scaling` (off by default; see Recipe scaling below); SEO group: `description`, optional `ogDescription` and `openGraphImage` (fall back to `description` and `picture`; with neither image the page shares a generated title card), `disallowRobots` |
-| `unit`        | A unit of measure referenced by ingredients | `name`, `abbreviation`, `system` (Imperial/Metric), `type` (Volume/Weight), `display` (Fraction/Decimal), `noUnit`, `noCount`; Scaling fieldset: `kind` (weight, volume, count, none), `milliliters` (volume units on the tsp/Tbsp/cup ladder), `rounding` |
+| `unit`        | A unit of measure referenced by ingredients | `name`, `abbreviation`, `system` (Imperial/Metric), `type` (Volume/Weight), `display` (Fraction/Decimal), `noUnit`, `noCount`; Scaling fieldset: `kind` (weight, volume, count, none), `milliliters` (volume units on the tsp/Tbsp/cup ladder), `grams` (weight units; optional for g, oz, lb and kg), `rounding` |
 | `vessel`      | A pan, pot or other vessel recipes scale between | `name`, `slug`, `kind`, `shape` (round/rectangle), `diameter` or `length` and `width`, optional bottom size (sloped sides), `depth`, `capacity` (quarts), `maxFill` (%), `owned` (how many), `notes`. Sizes in inches |
 | `siteConfig`  | Global settings (singleton)                 | `title`, `tagline` and `description` (homepage hero and default meta description), `url`, `lang`, `mainNav[]` (refs to `navItem`), `homepage` (ref to `page`) |
 | `page`        | A general content page; the homepage is one | `title`, `slug`, `content[]` (`inlineImage`, `textSection`, `recipePreview`). On the homepage the blocks render below the `siteConfig` tagline |
@@ -86,7 +86,7 @@ website would silently drop that ingredient from the step.
 
 | Type                 | Used in                                   | Notes                                                                                                                         |
 | -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `ingredient`         | `recipe.ingredients`                      | `name`, `amount` (a string such as `1 1/2` or `0.25`), `unit` (ref), `notes`, `usedInSteps[]` (1-based step numbers, picked with checkboxes), a `bakers` group for baker's math, and a `scaling` group (`behaviour`, `gramsEach`) shown when the recipe has scaling on |
+| `ingredient`         | `recipe.ingredients`                      | `name`, `amount` (a string such as `1 1/2` or `0.25`), `unit` (ref), `notes`, `usedInSteps[]` (1-based step numbers, picked with checkboxes), a `bakers` group for baker's math, and a `scaling` group (`behaviour` when the recipe has scaling on; `gramsEach` and `gramsPerCup` always) |
 | `step`               | `recipe.steps`                            | `title` and `content[]` of `textSection` and `inlineImage`                                                                    |
 | `portableText`       | Commentary, intros, text sections         | Styles: normal, H2, H3, H4, quote. Marks: strong, em, `fraction`. Annotations: `externalLink`, `internalLink`                 |
 | `simplePortableText` | Short rich text                           | No block styles. Marks: strong, em, code, `fraction`. Same annotations                                                        |
@@ -129,7 +129,17 @@ and keeps its edits to itself. Structured data always describes the recipe as wr
 In the Studio, the Scaling tab shows a preview under the settings once scaling is on: pick any batch
 and pan to see each ingredient's amount, the serving count and the notes as readers will, plus the
 choices that won't be offered. It uses the same model as the website, with unpublished pan and unit
-edits applied.
+edits applied. Each amount also shows its grams and cups conversion, where it has one.
+
+### Grams and cups
+
+Every recipe page has a Measure switch (As written, Grams, Cups) when at least one ingredient converts
+(`unitConversions` in `packages/recipe-scaling/src/model`). Weight units convert to grams by their
+`grams` field or their name; cups and spoons convert to grams with the ingredient's
+`scaling.gramsPerCup`, counts with `scaling.gramsEach`, and weights show as cups and spoons only with
+`gramsPerCup`. Anything without the data stays as written. The choice is kept in the browser
+(`localStorage`), not the address, and applies on top of the batch and pan choice. Structured data and
+the baker's table are unchanged.
 
 The math lives in `packages/recipe-scaling`. `pnpm --filter cms units:scaling` fills in the unit
 scaling fields on existing units, drafts included, without overwriting a value already set (a dry

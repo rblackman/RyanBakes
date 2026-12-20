@@ -23,9 +23,11 @@ export {
 	multiplierLabel,
 	scaleLine,
 	sizeNote,
+	unitConversions,
 	variantKey,
 } from "./model/build";
 export type {
+	LineAlternates,
 	PanChoice,
 	RecipeScalingSettings,
 	ScaledLine,
@@ -35,6 +37,7 @@ export type {
 	ScalingRecipe,
 	ScalingUnit,
 	ScalingVessel,
+	UnitSystem,
 } from "./model/types";
 export { type RoundedValue, type RoundingRule, roundAmount } from "./rounding";
 export {

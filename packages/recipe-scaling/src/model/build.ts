@@ -11,6 +11,7 @@ import {
 	type ScaleContext,
 	scaleAmount,
 	scaleServings,
+	unscaledContext,
 } from "../scale";
 import {
 	bottomAreaFactor,
@@ -23,6 +24,7 @@ import {
 } from "../vessel";
 import { variantKey } from "./keys";
 import type {
+	LineAlternates,
 	PanChoice,
 	RecipeScalingSettings,
 	ScaledLine,
@@ -32,12 +34,31 @@ import type {
 	ScalingRecipe,
 	ScalingUnit,
 	ScalingVessel,
+	UnitSystem,
 } from "./types";
 
 // The pot fill limit when a pot doesn't set its own, as a share of its capacity.
 const defaultMaxFill = 0.75;
 // How close a unit's milliliters must be to a ladder rung to stand for it (0.1%).
 const ladderMatchTolerance = 0.001;
+// One US cup, the volume an ingredient's grams per cup is measured in.
+const cupMilliliters = 236.5882365;
+// Grams in one of the common weight units, for units that don't set their own.
+const knownGrams: Readonly<Record<string, number>> = {
+	g: 1,
+	gram: 1,
+	grams: 1,
+	kg: 1000,
+	kilogram: 1000,
+	kilograms: 1000,
+	oz: 28.349523125,
+	ounce: 28.349523125,
+	ounces: 28.349523125,
+	lb: 453.59237,
+	lbs: 453.59237,
+	pound: 453.59237,
+	pounds: 453.59237,
+};
 
 export const sizeNote = "Times and temperatures are for the original size, so start checking for doneness early.";
 
@@ -111,6 +132,136 @@ function roundOne(value: number, unit: ScalingUnit | undefined, rungs: ReadonlyM
 	return { text: formatValue(rounded.value, unit, rule), approximate: rounded.approximate, unit };
 }
 
+function positive(value: number | undefined): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** Grams in one of a weight unit, from its own field or its name. Undefined for other kinds. */
+function gramsPerUnit(unit: ScalingUnit | undefined): number | undefined {
+	if (unit?.kind !== "weight") {
+		return undefined;
+	}
+	const own = positive(unit.grams);
+	if (own !== undefined) {
+		return own;
+	}
+	for (const label of [unit.abbreviation, unit.name]) {
+		const known = knownGrams[label?.trim().toLowerCase() ?? ""];
+		if (known !== undefined) {
+			return known;
+		}
+	}
+	return undefined;
+}
+
+/** An amount's weight in grams, or undefined when the unit and ingredient don't say enough. */
+function toGrams(value: number, unit: ScalingUnit | undefined, ingredient: ScalingIngredient): number | undefined {
+	const perUnit = gramsPerUnit(unit);
+	if (perUnit !== undefined) {
+		return value * perUnit;
+	}
+	const perCup = positive(ingredient.scaling?.gramsPerCup);
+	if (unit?.kind === "volume" && perCup !== undefined && typeof unit.milliliters === "number") {
+		return ((value * unit.milliliters) / cupMilliliters) * perCup;
+	}
+	const each = positive(ingredient.scaling?.gramsEach);
+	if (unit?.kind === "count" && each !== undefined) {
+		return value * each;
+	}
+	return undefined;
+}
+
+function convertedLine(amount: string, unit: Pick<ScalingUnit, "name" | "abbreviation" | "display">): ScaledLine {
+	return {
+		amount,
+		display: unit.display ?? "Decimal",
+		unitName: unit.name ?? "",
+		unitAbbreviation: unit.abbreviation ?? "",
+		showAmount: true,
+		showUnit: true,
+		approximate: false,
+		toTaste: false,
+	};
+}
+
+/** Grams shown with the dataset's own gram unit, or plain "g" when it has none. */
+function gramsLine(grams: ReadonlyArray<number>, units: ReadonlyArray<ScalingUnit>): ScaledLine {
+	const gramUnit = units.find((unit) => gramsPerUnit(unit) === 1);
+	const text = grams.map((value) => toDecimalText(roundAmount(value, "grams").value)).join("-");
+	return convertedLine(text, {
+		name: gramUnit?.name ?? "Gram",
+		abbreviation: gramUnit?.abbreviation ?? "g",
+		display: "Decimal",
+	});
+}
+
+/**
+ * A weight as cups or spoons, on the ladder. When the ends of a range land on different rungs, both are
+ * shown in the smaller one, so 15-60 g of flour reads 2-8 Tbsp.
+ */
+function volumeLine(
+	grams: ReadonlyArray<number>,
+	perCup: number,
+	rungs: ReadonlyMap<string, ScalingUnit>,
+): ScaledLine | undefined {
+	const milliliters = grams.map((value) => (value / perCup) * cupMilliliters);
+	// Zero has no rung of its own; it takes the rung of the other end.
+	const moved = milliliters.map((value) => (value > 0 ? toLadder(value) : undefined));
+	const steps = moved.flatMap((part) => usVolumeLadder.filter((step) => step.id === part?.id));
+	const smallest = steps.reduce<(typeof steps)[number] | undefined>(
+		(least, step) => (least === undefined || step.milliliters < least.milliliters ? step : least),
+		undefined,
+	);
+	const target = smallest ? rungs.get(smallest.id) : undefined;
+	if (!smallest || !target || moved.some((part, index) => part === undefined && (milliliters[index] ?? 0) > 0)) {
+		return undefined;
+	}
+	const sameRung = moved.every((part) => part === undefined || part.id === smallest.id);
+	const amounts = sameRung
+		? moved.map((part) => part?.amount ?? 0)
+		: milliliters.map((value) => roundAmount(value / smallest.milliliters, ruleFor(target)).value);
+	const text = amounts.map((amount) => formatValue(amount, target, ruleFor(target))).join("-");
+	return convertedLine(text, target);
+}
+
+/**
+ * The amount in grams and in cups and spoons. Weights convert to grams by unit; cups and spoons need
+ * the ingredient's grams per cup, and counts its grams each. Weights show as cups only with grams per
+ * cup. A system is left out when it would read the same as the line itself, or when the data is missing.
+ */
+function alternatesFor(
+	values: ReadonlyArray<number>,
+	unit: ScalingUnit | undefined,
+	ingredient: ScalingIngredient,
+	units: ReadonlyArray<ScalingUnit>,
+	rungs: ReadonlyMap<string, ScalingUnit>,
+): LineAlternates | undefined {
+	if (unit?.noCount === true || values.length === 0) {
+		return undefined;
+	}
+	const grams = values.map((value) => toGrams(value, unit, ingredient));
+	// A range may start at zero ("0-1 cup"), but something has to weigh more than nothing.
+	if (
+		!grams.every((value): value is number => value !== undefined && value >= 0) ||
+		!grams.some((value) => value > 0)
+	) {
+		return undefined;
+	}
+
+	const alternates: Partial<Record<UnitSystem, ScaledLine>> = {};
+	if (gramsPerUnit(unit) !== 1) {
+		alternates.grams = gramsLine(grams, units);
+	}
+	const perCup = positive(ingredient.scaling?.gramsPerCup);
+	if (unit?.kind === "weight" && perCup !== undefined) {
+		const volume = volumeLine(grams, perCup, rungs);
+		if (volume) {
+			alternates.volume = volume;
+		}
+	}
+	return Object.keys(alternates).length > 0 ? alternates : undefined;
+}
+
 function blankLine(unit: ScalingUnit | undefined): ScaledLine {
 	return {
 		amount: "",
@@ -145,11 +296,15 @@ export function scaleLine(
 	// A fixed amount prints exactly as written: no rounding, and no move along the spoon ladder.
 	if (behaviour === "fixed" || scaled.kind === "empty" || scaled.kind === "text") {
 		const text = scaled.kind === "text" ? scaled.text : scaled.kind === "empty" ? "" : (ingredient.amount ?? "").trim();
+		const written =
+			amount.kind === "quantity" ? [amount.value] : amount.kind === "range" ? [amount.low, amount.high] : [];
+		const alternates = behaviour === "fixed" ? alternatesFor(written, unit, ingredient, units, rungs) : undefined;
 		return {
 			...blankLine(unit),
 			amount: text,
 			showAmount: !noCount && text.length > 0,
 			showUnit: !noUnit,
+			...(alternates ? { alternates } : {}),
 		};
 	}
 
@@ -160,6 +315,8 @@ export function scaleLine(
 	const final = sameUnit ? rounded : parts.map((value) => roundOne(value, unit, new Map()));
 	const shownUnit = final[0]?.unit ?? unit;
 	const approximate = final.some((part) => part.approximate);
+
+	const alternates = alternatesFor(parts, unit, ingredient, units, rungs);
 
 	let grams: string | undefined;
 	const gramsEach = ingredient.scaling?.gramsEach;
@@ -177,6 +334,7 @@ export function scaleLine(
 		approximate,
 		toTaste: false,
 		...(grams ? { grams } : {}),
+		...(alternates ? { alternates } : {}),
 	};
 }
 
@@ -374,4 +532,25 @@ export function buildScalingModel(
 		variants,
 		baseKey: variantKey(undefined, 1),
 	};
+}
+
+/**
+ * Each ingredient's amount as written, in grams and in cups and spoons, by ingredient key. Works for
+ * every recipe, scaled or not; ingredients that don't convert are left out.
+ */
+export function unitConversions(
+	recipe: Pick<ScalingRecipe, "ingredients">,
+	units: ReadonlyArray<ScalingUnit>,
+): Record<string, LineAlternates> {
+	const rungs = ladderUnits(units);
+	const conversions: Record<string, LineAlternates> = {};
+	for (const ingredient of recipe.ingredients ?? []) {
+		// The written amount, so "Start low" and "To taste" don't change it: only its measuring system changes.
+		const written: ScalingIngredient = { ...ingredient, scaling: { ...ingredient.scaling, behaviour: "fixed" } };
+		const alternates = scaleLine(written, units, unscaledContext, rungs).alternates;
+		if (alternates) {
+			conversions[ingredient._key] = alternates;
+		}
+	}
+	return conversions;
 }

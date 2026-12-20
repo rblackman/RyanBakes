@@ -65,16 +65,16 @@ export default defineType({
 		}),
 		defineField({
 			name: "scaling",
-			title: "Scaling",
+			title: "Scaling and conversion",
 			type: "object",
-			description: "How this ingredient changes when a reader scales the recipe.",
-			hidden: ({ document }) => !isScalingEnabled(document),
+			description: "How this ingredient changes when a reader scales the recipe or switches between grams and cups.",
 			options: { collapsible: true, collapsed: true },
 			fields: [
 				defineField({
 					name: "behaviour",
 					title: "Behaviour",
 					type: "string",
+					hidden: ({ document }) => !isScalingEnabled(document),
 					options: {
 						list: [
 							{ title: "Scales with the batch", value: "linear" },
@@ -92,7 +92,15 @@ export default defineType({
 					title: "Grams each",
 					type: "number",
 					description:
-						"Optional, for counted items such as eggs (about 50 g). A scaled count then also shows its weight, e.g. about 72 g.",
+						"Optional, for counted items such as eggs (about 50 g). A scaled count then also shows its weight, e.g. about 72 g, and the count can switch to grams.",
+					validation: (Rule) => Rule.positive(),
+				}),
+				defineField({
+					name: "gramsPerCup",
+					title: "Grams per cup",
+					type: "number",
+					description:
+						"Optional: what one level cup weighs (all-purpose flour about 120, sugar 200, water 236). Lets cups and spoons switch to grams, and grams to cups.",
 					validation: (Rule) => Rule.positive(),
 				}),
 			],

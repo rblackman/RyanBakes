@@ -1,5 +1,6 @@
 import {
 	buildScalingModel,
+	type LineAlternates,
 	multiplierLabel,
 	normalizeAmountToFractions,
 	type ScaledLine,
@@ -7,6 +8,7 @@ import {
 	type ScalingRecipe,
 	type ScalingUnit,
 	type ScalingVessel,
+	unitConversions,
 	variantKey,
 } from "@ryan-bakes/recipe-scaling";
 import { Button, Card, Flex, Select, Stack, Text } from "@sanity/ui";
@@ -15,7 +17,7 @@ import { type ObjectInputProps, useClient, useFormValue } from "sanity";
 
 // The drafts perspective needs API version 2025-02-19 or later.
 const apiVersion = "2025-02-19";
-const unitsQuery = `*[_type == "unit"]{_id, name, abbreviation, display, noUnit, noCount, kind, milliliters, rounding}`;
+const unitsQuery = `*[_type == "unit"]{_id, name, abbreviation, display, noUnit, noCount, kind, milliliters, grams, rounding}`;
 const vesselsQuery = `*[_type == "vessel"]{_id, name, slug, shape, diameter, bottomDiameter, length, width, bottomLength, bottomWidth, depth, capacity, maxFill, owned}`;
 
 type Lookups = Readonly<{ units: ScalingUnit[]; vessels: ScalingVessel[] }>;
@@ -103,6 +105,12 @@ function lineText(line: ScaledLine | undefined): string {
 	return parts.filter((part) => part.length > 0).join(" ");
 }
 
+/** The same amount in grams and in cups, as the site's measuring switch shows it, e.g. "(100 g · 1/2 C)". */
+function conversionText(alternates: LineAlternates | undefined): string {
+	const parts = [alternates?.grams, alternates?.volume].flatMap((line) => (line ? [lineText(line)] : []));
+	return parts.length > 0 ? ` (${parts.join(" · ")})` : "";
+}
+
 type Choice = Readonly<{ key: string; label: string; offered: boolean }>;
 
 function ScalingPreview() {
@@ -113,6 +121,11 @@ function ScalingPreview() {
 
 	const model = useMemo(
 		() => (document && lookups ? buildScalingModel(document, lookups.units, lookups.vessels) : undefined),
+		[document, lookups],
+	);
+
+	const conversions = useMemo(
+		() => (document && lookups ? unitConversions(document, lookups.units) : {}),
 		[document, lookups],
 	);
 
@@ -215,6 +228,9 @@ function ScalingPreview() {
 							<Text size={1} muted>
 								{/* As on the site, the recipe as written shows each amount exactly as typed. */}
 								{current?.isBase ? writtenText(ingredient, lookups.units) : lineText(current?.lines[ingredient._key])}
+								{conversionText(
+									current?.isBase ? conversions[ingredient._key] : current?.lines[ingredient._key]?.alternates,
+								)}
 							</Text>
 						</Flex>
 					))}

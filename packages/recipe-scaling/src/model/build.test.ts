@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildScaleContext, unscaledContext } from "../scale";
-import { buildScalingModel, multiplierLabel, scaleLine, sizeNote, variantKey } from "./build";
+import { buildScalingModel, multiplierLabel, scaleLine, sizeNote, unitConversions, variantKey } from "./build";
 import type { RecipeScalingSettings, ScalingIngredient, ScalingRecipe, ScalingUnit, ScalingVessel } from "./types";
 
 function unit(id: string, fields: Omit<ScalingUnit, "_id">): ScalingUnit {
@@ -258,6 +258,75 @@ describe("buildScalingModel without a pan", () => {
 		assert.equal(model.variants[variantKey(undefined, 3)]?.lines.flour?.amount, "1035");
 		const notes = model.variants[variantKey(undefined, 3)]?.notes ?? [];
 		assert.ok(notes.every((note) => !note.startsWith("Makes ")));
+	});
+});
+
+describe("unit conversions", () => {
+	const cup = unit("cup", {
+		name: "Cup",
+		abbreviation: "C",
+		display: "Fraction",
+		kind: "volume",
+		rounding: "quarters",
+		milliliters: 236.5882365,
+	});
+	const ounces = unit("oz", {
+		name: "Ounces",
+		abbreviation: "oz",
+		display: "Decimal",
+		kind: "weight",
+		rounding: "tenths",
+	});
+	const all = [...units, cup, ounces];
+
+	it("shows cups as grams with grams per cup, and grams as cups", () => {
+		const sugar = ingredient("sugar", { amount: "1/2", unit: ref("cup"), scaling: { gramsPerCup: 200 } });
+		const flourByWeight = ingredient("flour", { amount: "360", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
+		const conversions = unitConversions({ ingredients: [sugar, flourByWeight] }, all);
+		assert.equal(conversions.sugar?.grams?.amount, "100");
+		assert.equal(conversions.sugar?.grams?.unitAbbreviation, "g");
+		assert.equal(conversions.sugar?.volume, undefined);
+		assert.equal(conversions.flour?.grams, undefined);
+		assert.equal(conversions.flour?.volume?.amount, "3");
+		assert.equal(conversions.flour?.volume?.unitAbbreviation, "C");
+	});
+
+	it("converts ounces and counts by weight, and leaves out what it can't convert", () => {
+		const cheese = ingredient("cheese", { amount: "8", unit: ref("oz") });
+		const eggs = ingredient("eggs", { amount: "2", unit: ref("large"), scaling: { gramsEach: 50 } });
+		const milk = ingredient("milk", { amount: "1", unit: ref("cup") });
+		const conversions = unitConversions({ ingredients: [cheese, eggs, milk, salt] }, all);
+		assert.equal(conversions.cheese?.grams?.amount, "227");
+		assert.equal(conversions.eggs?.grams?.amount, "100");
+		assert.equal(conversions.milk, undefined);
+		assert.equal(conversions.salt, undefined);
+	});
+
+	it("converts the scaled amount, and a fixed amount as written", () => {
+		const sugar = ingredient("sugar", { amount: "1/2", unit: ref("cup"), scaling: { gramsPerCup: 200 } });
+		const bay = ingredient("bay", { amount: "1", unit: ref("cup"), scaling: { behaviour: "fixed", gramsPerCup: 10 } });
+		const context = buildScaleContext({ growth: "sameVessel", multiplier: 2 });
+		assert.equal(scaleLine(sugar, all, context).alternates?.grams?.amount, "200");
+		assert.equal(scaleLine(bay, all, context).alternates?.grams?.amount, "10");
+	});
+
+	it("keeps both ends of a weight range on one spoon or cup", () => {
+		const flourRange = ingredient("f", { amount: "15-60", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
+		const volume = unitConversions({ ingredients: [flourRange] }, all).f?.volume;
+		assert.equal(volume?.amount, "2-8");
+		assert.equal(volume?.unitAbbreviation, "Tbsp");
+	});
+
+	it("converts a range that starts at zero", () => {
+		const sugar = ingredient("s", { amount: "0-1", unit: ref("cup"), scaling: { gramsPerCup: 200 } });
+		assert.equal(unitConversions({ ingredients: [sugar] }, all).s?.grams?.amount, "0-200");
+		const flourRange = ingredient("f", { amount: "0-360", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
+		assert.equal(unitConversions({ ingredients: [flourRange] }, all).f?.volume?.amount, "0-3");
+	});
+
+	it("converts both ends of a range", () => {
+		const water = ingredient("water", { amount: "1-2", unit: ref("cup"), scaling: { gramsPerCup: 236 } });
+		assert.equal(unitConversions({ ingredients: [water] }, all).water?.grams?.amount, "236-472");
 	});
 });
 
