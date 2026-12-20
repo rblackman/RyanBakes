@@ -251,7 +251,11 @@ function panOptions(scaling: RecipeScalingSettings, vessels: ReadonlyArray<Scali
 /** True when the batch fits: enough pans for `addVessels`, or room in the pot for `sameVessel`. */
 function fits(growth: Growth, multiplier: number, pan: PanOption, batchVolume: number | undefined): boolean {
 	if (growth === "addVessels") {
-		const owned = typeof pan.vessel?.owned === "number" ? pan.vessel.owned : 1;
+		// A recipe with no pan set (a syrup, a filling, loaves on any sheet) has no pans to count.
+		if (!pan.vessel) {
+			return true;
+		}
+		const owned = typeof pan.vessel.owned === "number" ? pan.vessel.owned : 1;
 		return Math.max(1, Math.round(multiplier)) <= owned;
 	}
 

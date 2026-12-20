@@ -246,6 +246,19 @@ describe("buildScalingModel with other pots", () => {
 	});
 });
 
+describe("buildScalingModel without a pan", () => {
+	it("offers every batch size when no pan is set", () => {
+		const model = buildScalingModel(
+			recipe({ enabled: true, growth: "addVessels", multipliers: [0.5, 1, 2, 3] }),
+			units,
+			[],
+		);
+		assert.ok(model);
+		assert.equal(Object.keys(model.variants).length, 4);
+		assert.equal(model.variants[variantKey(undefined, 3)]?.lines.flour?.amount, "1035");
+	});
+});
+
 describe("multiplierLabel", () => {
 	it("writes fractions", () => {
 		assert.equal(multiplierLabel(0.5), "1/2x");
