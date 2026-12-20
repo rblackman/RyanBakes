@@ -1,4 +1,4 @@
-import { formatAsFraction } from "@ryan-bakes/recipe-scaling";
+import { formatAsFraction } from "../fraction";
 
 /** The key a batch and pan choice is stored under. The recipe's own pan has no slug. */
 export function variantKey(panSlug: string | undefined, multiplier: number): string {

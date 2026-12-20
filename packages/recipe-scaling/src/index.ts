@@ -18,6 +18,24 @@ export {
 	toDecimalText,
 } from "./fraction";
 export { type LadderAmount, type LadderStep, toLadder, toMilliliters, usVolumeLadder } from "./ladder";
+export {
+	buildScalingModel,
+	multiplierLabel,
+	scaleLine,
+	sizeNote,
+	variantKey,
+} from "./model/build";
+export type {
+	PanChoice,
+	RecipeScalingSettings,
+	ScaledLine,
+	ScaleVariant,
+	ScalingIngredient,
+	ScalingModel,
+	ScalingRecipe,
+	ScalingUnit,
+	ScalingVessel,
+} from "./model/types";
 export { type RoundedValue, type RoundingRule, roundAmount } from "./rounding";
 export {
 	type Behaviour,
