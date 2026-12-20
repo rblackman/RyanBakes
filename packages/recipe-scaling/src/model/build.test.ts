@@ -256,6 +256,8 @@ describe("buildScalingModel without a pan", () => {
 		assert.ok(model);
 		assert.equal(Object.keys(model.variants).length, 4);
 		assert.equal(model.variants[variantKey(undefined, 3)]?.lines.flour?.amount, "1035");
+		const notes = model.variants[variantKey(undefined, 3)]?.notes ?? [];
+		assert.ok(notes.every((note) => !note.startsWith("Makes ")));
 	});
 });
 

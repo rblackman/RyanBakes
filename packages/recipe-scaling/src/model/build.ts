@@ -291,7 +291,7 @@ function notesFor(
 	}
 
 	const notes: string[] = [];
-	if (growth === "addVessels" && context.vesselCount > 1) {
+	if (growth === "addVessels" && pan.vessel !== undefined && context.vesselCount > 1) {
 		notes.push(`Makes ${context.vesselCount} pans: divide everything between ${context.vesselCount} × ${pan.label}.`);
 	}
 	if (pan.note) {
