@@ -1,4 +1,5 @@
 import Block from "@components/features/content-blocks/block";
+import ScaledAmount from "@components/features/scaling/scaled-amount";
 import Heading from "@components/ui/heading";
 import type {
 	Ingredient,
@@ -42,7 +43,9 @@ export default function StepItem({ ingredients, number, step: { title, content }
 								{hasAmount && (
 									<>
 										<span className={styles.amount}>
-											<IngredientAmount amount={amount ?? ""} units={units} {...(unit ? { unit } : {})} />
+											<ScaledAmount ingredientKey={_key}>
+												<IngredientAmount amount={amount ?? ""} units={units} {...(unit ? { unit } : {})} />
+											</ScaledAmount>
 										</span>{" "}
 									</>
 								)}

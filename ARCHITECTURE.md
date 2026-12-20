@@ -173,6 +173,7 @@ Live queries tag their results. When a document is published, a Sanity webhook P
 | `aboutPage`       | `aboutPage`, `page:<id>`                                                          |
 | `navItem`         | `navItem`                                                                         |
 | `unit`            | `unit`                                                                            |
+| `vessel`          | `vessel`                                                                          |
 
 The webhook projection must include `_id`, `_type`, `slug` and `tags`. When you add a query, give it
 tags that this map already revalidates, or extend the map in the same change.

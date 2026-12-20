@@ -100,3 +100,47 @@ export function maxBatchMultiplier({ capacityQuarts, maxFill, batchVolumeQuarts 
 	}
 	return (capacityQuarts * maxFill) / batchVolumeQuarts;
 }
+
+/** The size fields a pan document stores, any of which may be missing. */
+export type VesselFields = Readonly<{
+	shape?: string | null | undefined;
+	diameter?: number | null | undefined;
+	bottomDiameter?: number | null | undefined;
+	length?: number | null | undefined;
+	width?: number | null | undefined;
+	bottomLength?: number | null | undefined;
+	bottomWidth?: number | null | undefined;
+	depth?: number | null | undefined;
+}>;
+
+function positive(value: number | null | undefined): number | undefined {
+	return typeof value === "number" && value > 0 ? value : undefined;
+}
+
+/** Pan geometry from a pan document's fields, or undefined when its size isn't filled in. */
+export function toVesselDimensions(fields: VesselFields): VesselDimensions | undefined {
+	const diameter = positive(fields.diameter);
+	if (fields.shape === "round" && diameter !== undefined) {
+		return {
+			shape: "round",
+			diameter,
+			bottomDiameter: positive(fields.bottomDiameter),
+			depth: positive(fields.depth),
+		};
+	}
+
+	const length = positive(fields.length);
+	const width = positive(fields.width);
+	if (fields.shape === "rectangle" && length !== undefined && width !== undefined) {
+		return {
+			shape: "rectangle",
+			length,
+			width,
+			bottomLength: positive(fields.bottomLength),
+			bottomWidth: positive(fields.bottomWidth),
+			depth: positive(fields.depth),
+		};
+	}
+
+	return undefined;
+}

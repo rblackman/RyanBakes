@@ -107,7 +107,7 @@ to `Decimal` show the amount as written.
 ### Recipe scaling
 
 `recipe.scaling` lets readers pick a batch size or another pan. It is off (`enabled: false`) on every
-recipe until turned on in the Scaling tab; the website ignores it until then.
+recipe until turned on in the Scaling tab; the website shows no picker until then.
 
 - `growth`: `addVessels` makes a bigger batch in more pans (2x pizza is two pans), `sameVessel` in the
   same pot, capped by the pot's capacity, `maxFill` and the recipe's `batchVolume` (quarts at 1x).
@@ -117,6 +117,14 @@ recipe until turned on in the Scaling tab; the website ignores it until then.
 - Each ingredient's `scaling.behaviour`: `linear` (default), `perVessel` (pan oil: follows pan count and
   bottom area), `fixed`, `startLow` (a range from about 75% of linear, for heat and strong spice) or
   `toTaste` (no amount). `gramsEach` adds a weight to scaled counts such as eggs.
+
+On the website, the recipe page works out every batch and pan choice when it is built
+(`apps/website/helpers/scaling`) and the picker above the ingredients switches between them in the
+browser (`components/features/scaling`), saved in the address as `?scale=2&pan=<pan slug>`. Choices
+that need more pans than you own, or would overfill the pot, aren't offered. Scaled amounts move along
+the tsp, Tbsp and cup ladder, and a rounded count shows "about" with its weight when `gramsEach` is
+set. The baker's table follows the choice, and the dough calculator under it starts from the choice
+and keeps its edits to itself. Structured data always describes the recipe as written.
 
 The math lives in `packages/recipe-scaling`. `pnpm --filter cms units:scaling` fills in the unit
 scaling fields on existing units, drafts included, without overwriting a value already set (a dry
