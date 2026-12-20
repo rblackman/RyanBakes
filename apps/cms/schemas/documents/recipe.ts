@@ -1,6 +1,13 @@
 import { FcList } from "react-icons/fc";
 import { defineArrayMember, defineField, defineType } from "sanity";
-import { validateServes, warnOnBakeTimeOverTotal, warnOnPlaceholderText } from "../../helpers/validation";
+import {
+	validateScalingSetup,
+	validateServes,
+	warnOnBakeTimeOverTotal,
+	warnOnPlaceholderText,
+	warnOnStepQuantities,
+} from "../../helpers/validation";
+import ScalingPreviewInput from "../components/scaling-preview-input";
 
 function formatMinutes(minutes: unknown): string | undefined {
 	if (typeof minutes !== "number" || minutes <= 0) {
@@ -25,6 +32,7 @@ export default defineType({
 		{ name: "recipe", title: "Recipe", default: true },
 		{ name: "ingredients", title: "Ingredients" },
 		{ name: "steps", title: "Steps" },
+		{ name: "scaling", title: "Scaling" },
 		{ name: "seo", title: "Search and sharing" },
 	],
 	fieldsets: [
@@ -169,7 +177,145 @@ export default defineType({
 				"Ingredients are matched to steps by position. If you reorder, add or remove steps, check Used In Steps on the ingredients.",
 			group: "steps",
 			of: [defineArrayMember({ type: "step" })],
-			validation: (Rule) => Rule.min(1).warning("Add at least one step."),
+			validation: (Rule) => [
+				Rule.min(1).warning("Add at least one step."),
+				Rule.custom(warnOnStepQuantities).warning(),
+			],
+		}),
+		defineField({
+			name: "scaling",
+			title: "Scaling",
+			type: "object",
+			description:
+				"Lets readers make a bigger or smaller batch, or switch pans. Off by default; set how each ingredient scales on the Ingredients tab once it's on.",
+			group: "scaling",
+			components: { input: ScalingPreviewInput },
+			validation: (Rule) => Rule.custom(validateScalingSetup).warning(),
+			fields: [
+				defineField({
+					name: "enabled",
+					title: "Let readers scale this recipe",
+					type: "boolean",
+					initialValue: false,
+				}),
+				defineField({
+					name: "growth",
+					title: "A bigger batch is made",
+					type: "string",
+					options: {
+						list: [
+							{ title: "In more pans (pizza, loaves)", value: "addVessels" },
+							{ title: "In the same pot (braises, sauces)", value: "sameVessel" },
+						],
+						layout: "radio",
+					},
+					initialValue: "addVessels",
+					hidden: ({ parent }) => parent?.enabled !== true,
+				}),
+				defineField({
+					name: "baseVessel",
+					title: "Pan or pot",
+					type: "reference",
+					to: [{ type: "vessel" }],
+					description: "What the recipe is written for. Add pans under Settings > Pans and pots.",
+					options: { disableNew: true },
+					hidden: ({ parent }) => parent?.enabled !== true,
+				}),
+				defineField({
+					name: "batchVolume",
+					title: "Batch volume at 1x (quarts)",
+					type: "number",
+					description: "Roughly how much the pot holds at 1x. Batch sizes that would overfill it aren't offered.",
+					hidden: ({ parent }) => parent?.enabled !== true || parent?.growth !== "sameVessel",
+					validation: (Rule) => Rule.positive(),
+				}),
+				defineField({
+					name: "multipliers",
+					title: "Batch sizes",
+					type: "array",
+					of: [defineArrayMember({ type: "number" })],
+					options: {
+						list: [
+							{ title: "1/2x", value: 0.5 },
+							{ title: "1x", value: 1 },
+							{ title: "1 1/2x", value: 1.5 },
+							{ title: "2x", value: 2 },
+							{ title: "3x", value: 3 },
+						],
+						layout: "grid",
+					},
+					initialValue: [1, 2, 3],
+					hidden: ({ parent }) => parent?.enabled !== true,
+				}),
+				defineField({
+					name: "sizeBasis",
+					title: "Compare other pans by",
+					type: "string",
+					options: {
+						list: [
+							{ title: "Area (flat bakes like pizza)", value: "area" },
+							{ title: "Volume (deep fills, casseroles)", value: "volume" },
+						],
+						layout: "radio",
+						direction: "horizontal",
+					},
+					initialValue: "area",
+					hidden: ({ parent }) => parent?.enabled !== true,
+				}),
+				defineField({
+					name: "vesselOptions",
+					title: "Other pans",
+					type: "array",
+					description: "Other pans a reader can pick. Amounts scale by the size difference.",
+					hidden: ({ parent }) => parent?.enabled !== true,
+					of: [
+						defineArrayMember({
+							type: "object",
+							name: "vesselOption",
+							title: "Pan option",
+							fields: [
+								defineField({
+									name: "vessel",
+									title: "Pan",
+									type: "reference",
+									to: [{ type: "vessel" }],
+									options: { disableNew: true },
+									validation: (Rule) => Rule.required(),
+								}),
+								defineField({
+									name: "factor",
+									title: "Size factor override",
+									type: "number",
+									description:
+										"Optional. Use this number instead of the size math, e.g. 1.3 for a thinner crust than the geometry gives.",
+									validation: (Rule) => Rule.positive(),
+								}),
+								defineField({
+									name: "note",
+									title: "Note",
+									type: "string",
+									description: "Optional, shown when a reader picks this pan, e.g. Bake 3 to 5 minutes longer.",
+								}),
+							],
+							preview: {
+								select: { name: "vessel.name", factor: "factor", note: "note" },
+								prepare({ name, factor, note }) {
+									const parts = [typeof factor === "number" ? `${factor}x` : "By size", note];
+									return { title: name ?? "Pick a pan", subtitle: parts.filter(Boolean).join(" · ") };
+								},
+							},
+						}),
+					],
+				}),
+				defineField({
+					name: "note",
+					title: "Note when scaled",
+					type: "text",
+					rows: 2,
+					description: "Optional, shown whenever a reader scales the recipe, e.g. Sear in two batches at 2x.",
+					hidden: ({ parent }) => parent?.enabled !== true,
+				}),
+			],
 		}),
 		defineField({
 			name: "description",

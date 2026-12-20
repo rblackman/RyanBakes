@@ -1,4 +1,8 @@
 import BakersPercentage from "@components/features/bakers-percentage";
+import ScaleProvider from "@components/features/scaling/scale-context";
+import ScalePicker from "@components/features/scaling/scale-picker";
+import UnitProvider from "@components/features/scaling/unit-context";
+import UnitToggle from "@components/features/scaling/unit-toggle";
 import BakeModeToggle from "@components/ui/bake-mode-toggle";
 import JsonLd from "@components/ui/json-ld";
 import Tags from "@components/ui/tags";
@@ -8,9 +12,12 @@ import { shareCardPath, shareCardSize } from "@helpers/share-card";
 import buildBreadcrumbJsonLd from "@helpers/structured-data/breadcrumbs";
 import buildRecipeJsonLd from "@helpers/structured-data/recipe";
 import type { JsonLd as JsonLdData } from "@helpers/structured-data/types";
+import getAllIngredientWeights from "@queries/live/getAllIngredientWeights";
 import getAllUnits from "@queries/live/getAllUnits";
+import getAllVessels from "@queries/live/getAllVessels";
 import getRecipeBySlug from "@queries/live/getRecipeBySlug";
 import getAllRecipeSlugs from "@queries/static/getAllRecipeSlugs";
+import { buildScalingModel, unitConversions } from "@ryan-bakes/recipe-scaling";
 import type { Ingredient, Step } from "@ryan-bakes/sanity-types";
 import { socialImageUrl } from "@shared/lib/image";
 import getSiteInfo from "@shared/lib/site-info";
@@ -73,7 +80,13 @@ export async function generateMetadata({ params }: Readonly<Props>): Promise<Met
 export default async function Page({ params }: Readonly<Props>) {
 	const { slug } = await resolveParams(params);
 
-	const [recipe, units, site] = await Promise.all([getRecipeBySlug(slug), getAllUnits(), getSiteInfo()]);
+	const [recipe, units, vessels, weights, site] = await Promise.all([
+		getRecipeBySlug(slug),
+		getAllUnits(),
+		getAllVessels(),
+		getAllIngredientWeights(),
+		getSiteInfo(),
+	]);
 	const tags = recipe.tags ?? [];
 	const showBakerPercentage = recipe.showBakerPercentage ?? false;
 	const ingredients: Array<Keyed<Ingredient>> = recipe.ingredients ?? [];
@@ -94,21 +107,37 @@ export default async function Page({ params }: Readonly<Props>) {
 		{ name: "Recipes", url: new URL("/recipe", site.baseUrl).toString() },
 		{ name: stegaClean(recipe.title) ?? "", url },
 	]);
+	// Every batch and pan choice, worked out here so the page can switch between them in the browser.
+	// Structured data above stays at the recipe as written.
+	const scalingModel = buildScalingModel(
+		stegaClean(recipe),
+		stegaClean(units),
+		stegaClean(vessels),
+		stegaClean(weights),
+	);
+	// Each amount in grams and in cups, for the measuring switch. Works on every recipe, scaled or not.
+	const conversions = unitConversions(stegaClean(recipe), stegaClean(units), stegaClean(weights));
 	const structuredData = [recipeJsonLd, breadcrumbs].flatMap((item): JsonLdData[] => (item ? [item] : []));
 
 	return (
 		<>
 			{structuredData.length > 0 && <JsonLd data={structuredData} />}
-			<RecipeHero recipe={recipe} />
-			<div className="content">
-				<Tags tags={tags} />
-				<RecipeCredit source={recipe.source} />
-				<RecipeCommentary commentary={commentary} />
-				<BakeModeToggle />
-				<RecipeIngredients ingredients={ingredients} units={units} />
-				{showBakerPercentage && <BakersPercentage ingredients={ingredients} />}
-				<RecipeSteps ingredients={ingredients} steps={steps} units={units} />
-			</div>
+			<ScaleProvider model={scalingModel}>
+				<UnitProvider conversions={conversions}>
+					<RecipeHero recipe={recipe} />
+					<div className="content">
+						<Tags tags={tags} />
+						<RecipeCredit source={recipe.source} />
+						<RecipeCommentary commentary={commentary} />
+						<BakeModeToggle />
+						<ScalePicker />
+						<UnitToggle />
+						<RecipeIngredients ingredients={ingredients} units={units} />
+						{showBakerPercentage && <BakersPercentage ingredients={ingredients} />}
+						<RecipeSteps ingredients={ingredients} steps={steps} units={units} />
+					</div>
+				</UnitProvider>
+			</ScaleProvider>
 		</>
 	);
 }

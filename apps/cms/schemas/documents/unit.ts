@@ -63,6 +63,71 @@ export default defineType({
 			initialValue: false,
 			validation: (Rule) => Rule.required(),
 		}),
+		defineField({
+			name: "kind",
+			title: "Kind (for scaling)",
+			type: "string",
+			description:
+				"How amounts in this unit scale. Count is for things counted whole, like eggs, cloves or cans; None hides the amount.",
+			options: {
+				list: [
+					{ title: "Weight", value: "weight" },
+					{ title: "Volume", value: "volume" },
+					{ title: "Count", value: "count" },
+					{ title: "None", value: "none" },
+				],
+				layout: "radio",
+				direction: "horizontal",
+			},
+			fieldset: "scaling",
+			validation: (Rule) => Rule.required().warning("Set the kind so recipes can scale amounts in this unit."),
+		}),
+		defineField({
+			name: "milliliters",
+			title: "Milliliters in one",
+			type: "number",
+			description:
+				"For volume units on the teaspoon, tablespoon and cup ladder (tsp 4.93, Tbsp 14.79, cup 236.59), so 6 tsp can show as 2 Tbsp. Leave empty for other volume units.",
+			fieldset: "scaling",
+			hidden: ({ document }) => (document as { kind?: string } | undefined)?.kind !== "volume",
+			validation: (Rule) => Rule.positive(),
+		}),
+		defineField({
+			name: "grams",
+			title: "Grams in one",
+			type: "number",
+			description:
+				"For weight units, so amounts can switch to grams (ounces 28.35, pounds 453.59). Optional for grams, ounces, pounds and kilograms, which are known by name.",
+			fieldset: "scaling",
+			hidden: ({ document }) => (document as { kind?: string } | undefined)?.kind !== "weight",
+			validation: (Rule) => Rule.positive(),
+		}),
+		defineField({
+			name: "rounding",
+			title: "Rounding when scaled",
+			type: "string",
+			description: "How a scaled amount is rounded so it can be measured.",
+			options: {
+				list: [
+					{ title: "Grams: 0.1 under 10, whole above", value: "grams" },
+					{ title: "One decimal (ounces)", value: "tenths" },
+					{ title: "Nearest 1/8 (spoons)", value: "eighths" },
+					{ title: "Nearest 1/4 (cups, pounds)", value: "quarters" },
+					{ title: "Counted: halves under 3, then whole", value: "count" },
+					{ title: "No rounding", value: "none" },
+				],
+			},
+			fieldset: "scaling",
+			validation: (Rule) => Rule.required().warning("Pick how scaled amounts in this unit are rounded."),
+		}),
+	],
+	fieldsets: [
+		{
+			name: "scaling",
+			title: "Scaling and conversion",
+			description: "Used when a recipe is scaled, or switched between grams and cups.",
+			options: { collapsible: true, collapsed: false },
+		},
 	],
 	orderings: [{ title: "Name", name: "name", by: [{ field: "name", direction: "asc" }] }],
 	preview: {

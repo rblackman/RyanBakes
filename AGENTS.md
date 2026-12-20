@@ -24,8 +24,9 @@ correctly.
 ```bash
 corepack enable && pnpm install   # setup (Node 26; `npm i -g corepack` first, Node 25+ dropped it)
 pnpm typegen                      # regenerate Sanity types; run after any schema change
-pnpm ci:verify                    # what CI's Verify job runs: typegen + biome check + tsc (both apps) + tests
-pnpm test                         # unit tests for website helpers (node:test through tsx)
+pnpm ci:verify                    # what CI's Verify job runs: typegen + biome check + tsc (both apps, scaling package) + tests
+pnpm test                         # unit tests for website helpers, Studio helpers and packages/recipe-scaling (node:test through tsx)
+pnpm typecheck:scaling            # type check packages/recipe-scaling, tests included
 pnpm build                        # full build of Studio and website (needs apps/website/.env)
 pnpm build:website                # website only
 pnpm typecheck:website            # fast type check while iterating

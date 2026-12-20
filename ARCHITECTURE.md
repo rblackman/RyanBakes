@@ -16,7 +16,7 @@ Core principle:
 ├── apps/
 │   ├── cms/                    Sanity Studio
 │   │   ├── schemas/
-│   │   │   ├── documents/      recipe, unit, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
+│   │   │   ├── documents/      recipe, unit, vessel, ingredientWeight, page, siteConfig, recipesPage, tagsPage, aboutPage, navItem
 │   │   │   ├── objects/        ingredient, step, portableText, images, links, ...
 │   │   │   ├── components/     custom Studio inputs
 │   │   │   └── index.ts        registers every type
@@ -24,7 +24,7 @@ Core principle:
 │   │   ├── structure.ts        desk layout (Recipes, Pages, Settings)
 │   │   ├── singletons.ts       the one-of-a-kind documents and their fixed IDs
 │   │   ├── presentation/       which pages show which documents, for the Presentation tool
-│   │   ├── scripts/            one-off Studio tasks (the Vercel preview bypass secret)
+│   │   ├── scripts/            one-off Studio tasks (the Vercel preview bypass secret, unit scaling fields)
 │   │   ├── sanity.config.ts    plugins: structure, vision, presentation, dashboard; singleton rules
 │   │   └── sanity.cli.ts       project ID, dataset, TypeGen config
 │   └── website/                Next.js App Router site
@@ -47,6 +47,8 @@ Core principle:
 │       ├── scripts/            validate-env.ts
 │       └── flags.ts            Vercel feature flags
 ├── packages/
+│   ├── recipe-scaling/         pure functions for amounts: parsing, fractions, scaling, rounding,
+│   │                           the spoon and cup ladder, pan geometry and baker's percentages
 │   └── sanity-types/           generated sanity.types.ts (gitignored)
 ├── docs/                       content model and deployment guides
 └── .agents/ .claude/           vendored AI agent skills (see AGENTS.md)
@@ -80,6 +82,15 @@ apps/cms/schemas  ──sanity schema extract──▶  apps/cms/schema.json
 4. **Rendering.** Pages are server components. Only a few leaf components are client components
    (`bake-mode-toggle`, `disable-draft-mode`). The `Image` component is a server component that
    renders `next-sanity`'s image component. No Sanity client runs in the browser.
+
+### Recipe amounts and scaling
+
+`packages/recipe-scaling` holds the pure functions both apps use for ingredient amounts: the amount
+grammar (Studio's amount warning and the website read amounts the same way), decimal-to-fraction
+text, and the scaling core (per-ingredient behaviour, rounding by unit, the teaspoon/tablespoon/cup
+ladder, pan area and volume, and baker's percentage math). It has no dependencies and ships
+TypeScript source, so the website lists it in `transpilePackages`. Tests sit next to each module and
+run with `pnpm test`.
 
 ### Two kinds of queries
 
@@ -162,6 +173,8 @@ Live queries tag their results. When a document is published, a Sanity webhook P
 | `aboutPage`       | `aboutPage`, `page:<id>`                                                          |
 | `navItem`         | `navItem`                                                                         |
 | `unit`            | `unit`                                                                            |
+| `vessel`          | `vessel`                                                                          |
+| `ingredientWeight`| `ingredientWeight`                                                                |
 
 The webhook projection must include `_id`, `_type`, `slug` and `tags`. When you add a query, give it
 tags that this map already revalidates, or extend the map in the same change.

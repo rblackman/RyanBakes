@@ -187,6 +187,18 @@ function getRevalidationTags(payload: SanityWebhookPayload): Set<string> {
 		return tags;
 	}
 
+	// Pans feed the batch and pan choices on scaled recipe pages.
+	if (docType === "vessel") {
+		tags.add("vessel");
+		return tags;
+	}
+
+	// Shared ingredient weights feed the grams and cups switch on recipe pages.
+	if (docType === "ingredientWeight") {
+		tags.add("ingredientWeight");
+		return tags;
+	}
+
 	return tags;
 }
 

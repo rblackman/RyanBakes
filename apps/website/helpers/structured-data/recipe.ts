@@ -1,4 +1,4 @@
-import { normalizeAmountToFractions } from "@components/ui/fraction/decimal-to-fraction";
+import { normalizeAmountToFractions } from "@ryan-bakes/recipe-scaling";
 import type { Ingredient, InlineImage, Recipe, Step, Unit } from "@ryan-bakes/sanity-types";
 import minutesToIsoDuration from "./duration";
 import portableTextToPlainText from "./plain-text";

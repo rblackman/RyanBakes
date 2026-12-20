@@ -1,19 +1,11 @@
-import { useMemo } from "react";
-import "server-only";
-import { splitAmountParts } from "./decimal-to-fraction";
+import { splitAmountParts } from "@ryan-bakes/recipe-scaling";
 import styles from "./fraction.module.css";
 
-function FractionPart({ val }: { val: string }) {
-	const hasSlash = useMemo(() => val && val.length > 0 && val.indexOf("/") > 0, [val]);
-
-	const [numerator, denominator] = useMemo(() => {
-		if (hasSlash) {
-			return val.split("/").map((num) => num.trim());
-		}
-		return [null, null];
-	}, [val, hasSlash]);
-
-	if (hasSlash) {
+function FractionPart({ val }: Readonly<{ val: string }>) {
+	const slash = val.indexOf("/");
+	if (slash > 0) {
+		const numerator = val.slice(0, slash).trim();
+		const denominator = val.slice(slash + 1).trim();
 		return (
 			<>
 				<sup className={styles.numerator}>{numerator}</sup>
@@ -25,13 +17,12 @@ function FractionPart({ val }: { val: string }) {
 	return <span>{val}</span>;
 }
 
-export default function Fraction({ val }: { val: string }) {
+/** An amount with its fractions set as small numerator over denominator. Works on server and client. */
+export default function Fraction({ val }: Readonly<{ val: string }>) {
 	// Amounts may be stored as decimals ("0.25"); show them as fractions ("1/4").
-	const parts = useMemo(() => splitAmountParts(val), [val]);
-
 	return (
 		<>
-			{parts.map(({ key, text }) => (
+			{splitAmountParts(val).map(({ key, text }) => (
 				<FractionPart val={text} key={key} />
 			))}
 		</>

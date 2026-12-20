@@ -1,4 +1,5 @@
 import aboutPage from "./documents/aboutPage";
+import ingredientWeight from "./documents/ingredientWeight";
 import navItem from "./documents/navItem";
 import page from "./documents/page";
 import recipe from "./documents/recipe";
@@ -6,6 +7,7 @@ import recipesPage from "./documents/recipesPage";
 import siteConfig from "./documents/siteConfig";
 import tagsPage from "./documents/tagsPage";
 import unit from "./documents/unit";
+import vessel from "./documents/vessel";
 
 import externalLink from "./objects/externalLink";
 import imageWithAlt from "./objects/imageWithAlt";
@@ -35,6 +37,8 @@ export const schemaTypes = [
 	recipe,
 	siteConfig,
 	unit,
+	vessel,
+	ingredientWeight,
 	tagsPage,
 	recipesPage,
 	page,

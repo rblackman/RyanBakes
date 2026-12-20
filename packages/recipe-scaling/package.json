@@ -1,0 +1,10 @@
+{
+	"name": "@ryan-bakes/recipe-scaling",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"description": "Pure functions for parsing, scaling, rounding and displaying recipe amounts. Shared by the Studio and the website.",
+	"exports": {
+		".": "./src/index.ts"
+	}
+}
