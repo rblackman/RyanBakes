@@ -277,11 +277,28 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 	const base = baseId ? byId.get(baseId) : undefined;
 	const largest = Math.max(...multipliers);
 
+	// With no base pan the recipe as written takes any batch, so there is nothing to count.
 	if (base && scaling.growth === "addVessels") {
-		const owned = typeof base.owned === "number" ? base.owned : 1;
+		// The site offers each batch only in the pans you own enough of, so the largest batch needs just
+		// one pan, the recipe's own or another option, that you have that many of. Like the site, count
+		// only options it can size: one with its own factor, or one whose size it can compare.
 		const pans = Math.round(largest);
-		if (pans > owned) {
-			return `${formatMultiplier(largest)} needs ${pans} of ${base.name ?? "the base pan"}, and you own ${owned}.`;
+		const baseSized = vesselDimensions(base) !== undefined;
+		const alternatives = options.flatMap((option) => {
+			const vessel = byId.get(option.id);
+			if (!vessel || option.id === baseId) {
+				return [];
+			}
+			return option.overridden || (baseSized && vesselDimensions(vessel) !== undefined) ? [vessel] : [];
+		});
+		const candidates = [base, ...alternatives];
+		const ownedOf = (vessel: VesselDocument) => (typeof vessel.owned === "number" ? vessel.owned : 1);
+		if (!candidates.some((vessel) => ownedOf(vessel) >= pans)) {
+			if (candidates.length === 1) {
+				return `${formatMultiplier(largest)} needs ${pans} of ${base.name ?? "the base pan"}, and you own ${ownedOf(base)}.`;
+			}
+			const most = Math.max(...candidates.map(ownedOf));
+			return `${formatMultiplier(largest)} needs ${pans} of one pan, and you own at most ${most} of any pan here.`;
 		}
 	}
 
