@@ -32,6 +32,7 @@ describe("findQuantityInText", () => {
 		assert.equal(findQuantityInText("Stir in 2 cups, then rest."), "2 cups");
 		assert.equal(findQuantityInText("Use 1/2 tsp salt"), "1/2 tsp");
 		assert.equal(findQuantityInText("Whisk in 15g butter"), "15g");
+		assert.equal(findQuantityInText("Add flour (300 g)."), "300 g");
 	});
 
 	it("ignores numbers that aren't amounts", () => {
@@ -168,6 +169,28 @@ describe("validateScalingSetup", () => {
 			sizeBasis: "volume",
 		};
 		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloyd, misen])), true);
+	});
+
+	it("needs a batch volume and a pot size for a same-vessel recipe", async () => {
+		const scaling = { enabled: true, growth: "sameVessel", baseVessel: { _ref: "misen" }, multipliers: [1, 2] };
+		assert.match(String(await validateScalingSetup(scaling, contextWith({}, [misen]))), /^Fill in the batch volume/);
+		const noSize = { _id: "misen", name: "Misen Dutch oven", shape: "round", diameter: 10 };
+		assert.match(
+			String(await validateScalingSetup({ ...scaling, batchVolume: 2 }, contextWith({}, [noSize]))),
+			/^Give Misen Dutch oven a capacity/,
+		);
+	});
+
+	it("asks for a base pan when other pans are sized against it", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "addVessels",
+			vesselOptions: [{ vessel: { _ref: "lloyd" } }],
+			multipliers: [1],
+		};
+		assert.match(String(await validateScalingSetup(scaling, contextWith({}, [lloyd]))), /^Pick the base pan/);
+		const overridden = { ...scaling, vesselOptions: [{ vessel: { _ref: "lloyd" }, factor: 2 }] };
+		assert.equal(await validateScalingSetup(overridden, contextWith({}, [lloyd])), true);
 	});
 
 	it("passes a sound setup and anything with scaling off", async () => {

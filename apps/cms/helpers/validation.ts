@@ -305,26 +305,42 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 		}
 	}
 
-	if (base && scaling.growth === "sameVessel" && typeof scaling.batchVolume === "number" && scaling.batchVolume > 0) {
+	if (scaling.growth === "sameVessel") {
+		if (!base) {
+			return "The pot this recipe is made in couldn't be found. Pick it again.";
+		}
+		if (!(typeof scaling.batchVolume === "number" && scaling.batchVolume > 0)) {
+			return "Fill in the batch volume, so batch sizes can be checked against the pot.";
+		}
 		const dimensions = vesselDimensions(base);
-		const capacity = base.capacity ?? (dimensions ? volumeQuarts(dimensions) : undefined);
-		if (capacity !== undefined) {
-			const fillPercent = typeof base.maxFill === "number" ? base.maxFill : 75;
-			const cap = maxBatchMultiplier({
-				capacityQuarts: capacity,
-				maxFill: fillPercent / 100,
-				batchVolumeQuarts: scaling.batchVolume,
-			});
-			const tooBig = multipliers.filter((value) => value > cap);
-			if (tooBig.length > 0) {
-				return `${tooBig.map(formatMultiplier).join(", ")} would fill ${base.name ?? "the pot"} past its ${fillPercent}% limit. It fits up to about ${formatMultiplier(cap)}.`;
-			}
+		const capacity =
+			typeof base.capacity === "number" && base.capacity > 0
+				? base.capacity
+				: dimensions?.depth
+					? volumeQuarts(dimensions)
+					: undefined;
+		if (capacity === undefined) {
+			return `Give ${base.name ?? "the pot"} a capacity, or its size and depth, so batch sizes can be capped.`;
+		}
+		const fillPercent = typeof base.maxFill === "number" ? base.maxFill : 75;
+		const cap = maxBatchMultiplier({
+			capacityQuarts: capacity,
+			maxFill: fillPercent / 100,
+			batchVolumeQuarts: scaling.batchVolume,
+		});
+		const tooBig = multipliers.filter((value) => value > cap);
+		if (tooBig.length > 0) {
+			return `${tooBig.map(formatMultiplier).join(", ")} would fill ${base.name ?? "the pot"} past its ${fillPercent}% limit. It fits up to about ${formatMultiplier(cap)}.`;
 		}
 	}
 
 	// Only pans compared by size need a depth: an option with its own factor skips the size math, and
 	// the base pan matters only when some option is compared against it.
 	const comparedIds = options.filter((option) => !option.overridden).map((option) => option.id);
+	if (comparedIds.length > 0 && !base) {
+		return "Pick the base pan, so the other pans can be sized against it, or give each other pan its own factor.";
+	}
+
 	if (scaling.sizeBasis === "volume" && comparedIds.length > 0) {
 		const missingDepth = [baseId, ...comparedIds]
 			.map((id) => (id ? byId.get(id) : undefined))
@@ -364,14 +380,19 @@ const quantityUnits = new Set([
 ]);
 const numberToken = /^\d+(?:[./]\d+)?$/;
 const numberWithUnitToken = /^(\d+(?:[./]\d+)?)([a-z]+)$/;
-const trailingPunctuation = new Set([".", ",", ";", ":", ")", "!", "?"]);
+const leadingPunctuation = new Set(["(", "[", '"', "'", "\u201c", "\u2018"]);
+const trailingPunctuation = new Set([".", ",", ";", ":", ")", "]", "!", "?", '"', "'", "\u201d", "\u2019"]);
 
-function trimTrailingPunctuation(word: string): string {
+function trimPunctuation(word: string): string {
+	let start = 0;
 	let end = word.length;
-	while (end > 0 && trailingPunctuation.has(word.charAt(end - 1))) {
+	while (start < end && leadingPunctuation.has(word.charAt(start))) {
+		start += 1;
+	}
+	while (end > start && trailingPunctuation.has(word.charAt(end - 1))) {
 		end -= 1;
 	}
-	return word.slice(0, end);
+	return word.slice(start, end);
 }
 
 /**
@@ -381,7 +402,7 @@ function trimTrailingPunctuation(word: string): string {
 export function findQuantityInText(text: string): string | undefined {
 	const words = text
 		.split(/\s+/)
-		.map((word) => trimTrailingPunctuation(word).toLowerCase())
+		.map((word) => trimPunctuation(word).toLowerCase())
 		.filter((word) => word.length > 0);
 
 	for (const [index, word] of words.entries()) {

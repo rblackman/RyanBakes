@@ -53,11 +53,18 @@ function planFor(unit: UnitDocument): Plan | undefined {
 	return undefined;
 }
 
+function label(unit: UnitDocument): string {
+	const name = unit.name ?? unit._id;
+	return unit._id.startsWith("drafts.") ? `${name} (draft)` : name;
+}
+
 async function main() {
 	const apply = process.argv.includes("--apply");
-	const client = getCliClient({ apiVersion: "2025-02-19" });
+	// Raw perspective, so unpublished drafts are seeded too: publishing an unseeded draft would
+	// otherwise replace the published unit and drop the new fields.
+	const client = getCliClient({ apiVersion: "2025-02-19" }).withConfig({ perspective: "raw" });
 	const units = await client.fetch<UnitDocument[]>(
-		`*[_type == "unit" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))] | order(name asc){_id, name, abbreviation, noUnit, noCount, kind, milliliters, rounding}`,
+		`*[_type == "unit" && !(_id in path("versions.**"))] | order(name asc, _id asc){_id, name, abbreviation, noUnit, noCount, kind, milliliters, rounding}`,
 	);
 
 	const transaction = client.transaction();
@@ -84,12 +91,12 @@ async function main() {
 
 		const fields = Object.entries(set);
 		if (fields.length === 0) {
-			console.log(`  ${unit.name}: already set`);
+			console.log(`  ${label(unit)}: already set`);
 			continue;
 		}
 
 		changes += 1;
-		console.log(`  ${unit.name}: ${fields.map(([key, value]) => `${key} = ${value}`).join(", ")}`);
+		console.log(`  ${label(unit)}: ${fields.map(([key, value]) => `${key} = ${value}`).join(", ")}`);
 		// setIfMissing, so a value an editor adds after the fetch above is kept.
 		transaction.patch(unit._id, (patch) => patch.setIfMissing(set));
 	}

@@ -74,9 +74,10 @@ publishing, so older documents stay publishable:
 - An ingredient not linked to any step, a bake time longer than the total time, an unusual preheat
   temperature, and descriptions longer than search engines or social sites show.
 - A `unit` whose name another unit already uses, or with no scaling `kind` or `rounding`.
-- With scaling on: a batch size that needs more pans than you own or would overfill the pot, a volume
-  comparison with a pan that has no depth, an amount of `0` (use To taste), and step text that spells
-  out an amount such as "300 g", which never scales.
+- With scaling on: a batch size that needs more pans than you own or would overfill the pot, a
+  same-vessel recipe with no pot, batch volume or pot capacity, other pans sized against a missing base
+  pan, a volume comparison with a pan that has no depth, an amount of `0` (use To taste), and step text
+  that spells out an amount such as "300 g", which never scales.
 
 One is an error: an ingredient's `usedInSteps` pointing at a step that does not exist, because the
 website would silently drop that ingredient from the step.
@@ -118,7 +119,8 @@ recipe until turned on in the Scaling tab; the website ignores it until then.
   `toTaste` (no amount). `gramsEach` adds a weight to scaled counts such as eggs.
 
 The math lives in `packages/recipe-scaling`. `pnpm --filter cms units:scaling` fills in the unit
-scaling fields on existing units (a dry run unless given `--apply`).
+scaling fields on existing units, drafts included, without overwriting a value already set (a dry
+run unless given `--apply`).
 
 ### Ingredients and steps
 
