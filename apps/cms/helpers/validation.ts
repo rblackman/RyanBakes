@@ -1,4 +1,4 @@
-import { checkAmountText } from "@ryan-bakes/recipe-scaling";
+import { checkAmountText, maxBatchMultiplier, type VesselDimensions, volumeQuarts } from "@ryan-bakes/recipe-scaling";
 import type { CustomValidator } from "sanity";
 import blockToString from "./blockToString";
 
@@ -142,6 +142,305 @@ export const warnOnDuplicateUnit: CustomValidator<string | undefined> = async (n
 
 	if (count > 0) {
 		return `Another unit is already called "${trimmed}". Reuse it instead of adding a copy.`;
+	}
+
+	return true;
+};
+
+type ScalingDocument = { scaling?: { enabled?: unknown } } | undefined;
+
+/** True when the recipe being edited has scaling turned on. Studio passes the whole document. */
+export function isScalingEnabled(document: unknown): boolean {
+	return (document as ScalingDocument)?.scaling?.enabled === true;
+}
+
+type IngredientParent = { scaling?: { behaviour?: unknown } } | undefined;
+
+/**
+ * Warns about amounts that only made sense unscaled: "0" stood in for "to taste", and stays 0 when
+ * the recipe is scaled. Only checked once the recipe turns scaling on, and cleared once the
+ * ingredient's behaviour is To taste.
+ */
+export const warnOnScalingSentinel: CustomValidator<string | undefined> = (amount, context) => {
+	if (!isScalingEnabled(context.document)) {
+		return true;
+	}
+
+	if ((context.parent as IngredientParent)?.scaling?.behaviour === "toTaste") {
+		return true;
+	}
+
+	if (amount?.trim() === "0") {
+		return "Scaling is on: set Scaling to To taste instead of using 0, which never changes when scaled.";
+	}
+
+	return true;
+};
+
+type Reference = { _ref?: unknown } | undefined;
+
+type RecipeScaling =
+	| {
+			enabled?: unknown;
+			growth?: unknown;
+			baseVessel?: Reference;
+			batchVolume?: unknown;
+			multipliers?: unknown;
+			sizeBasis?: unknown;
+			vesselOptions?: Array<{ vessel?: Reference; factor?: unknown } | undefined>;
+	  }
+	| undefined;
+
+type VesselDocument = {
+	_id: string;
+	name?: string;
+	shape?: string;
+	diameter?: number;
+	bottomDiameter?: number;
+	length?: number;
+	width?: number;
+	bottomLength?: number;
+	bottomWidth?: number;
+	depth?: number;
+	capacity?: number;
+	maxFill?: number;
+	owned?: number;
+};
+
+const vesselsQuery = `*[_id in $ids]{_id, name, shape, diameter, bottomDiameter, length, width, bottomLength, bottomWidth, depth, capacity, maxFill, owned}`;
+
+function refId(reference: Reference): string | undefined {
+	const id = reference?._ref;
+	return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
+/** Pan geometry from a vessel document, or undefined when its size isn't filled in. */
+export function vesselDimensions(vessel: VesselDocument): VesselDimensions | undefined {
+	if (vessel.shape === "round" && typeof vessel.diameter === "number" && vessel.diameter > 0) {
+		return {
+			shape: "round",
+			diameter: vessel.diameter,
+			bottomDiameter: vessel.bottomDiameter,
+			depth: vessel.depth,
+		};
+	}
+
+	if (
+		vessel.shape === "rectangle" &&
+		typeof vessel.length === "number" &&
+		vessel.length > 0 &&
+		typeof vessel.width === "number" &&
+		vessel.width > 0
+	) {
+		return {
+			shape: "rectangle",
+			length: vessel.length,
+			width: vessel.width,
+			bottomLength: vessel.bottomLength,
+			bottomWidth: vessel.bottomWidth,
+			depth: vessel.depth,
+		};
+	}
+
+	return undefined;
+}
+
+function formatMultiplier(value: number): string {
+	return `${Number(value.toFixed(2))}x`;
+}
+
+/**
+ * Checks a recipe's scaling setup against its pans: batch sizes that need more pans than you own, or
+ * that would overfill the pot, and volume comparisons with a pan that has no depth. Warnings only.
+ */
+export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scaling, context) => {
+	if (scaling?.enabled !== true) {
+		return true;
+	}
+
+	const multipliers = (Array.isArray(scaling.multipliers) ? scaling.multipliers : []).filter(
+		(value): value is number => typeof value === "number" && value > 0,
+	);
+	if (multipliers.length === 0) {
+		return "Pick at least one batch size.";
+	}
+	if (!multipliers.includes(1)) {
+		return "Include 1x so readers can get back to the recipe as written.";
+	}
+
+	const baseId = refId(scaling.baseVessel);
+	if (!baseId && scaling.growth === "sameVessel") {
+		return "Pick the pot this recipe is made in, so batch sizes can be capped.";
+	}
+
+	const options = (scaling.vesselOptions ?? []).flatMap((option) => {
+		const id = refId(option?.vessel);
+		return id ? [{ id, overridden: typeof option?.factor === "number" && option.factor > 0 }] : [];
+	});
+	const ids = [baseId, ...options.map((option) => option.id)].filter((id): id is string => id !== undefined);
+	if (ids.length === 0) {
+		return true;
+	}
+
+	const client = context.getClient({ apiVersion });
+	const vessels = await client.fetch<VesselDocument[]>(vesselsQuery, {
+		ids: ids.flatMap((id) => [id, `drafts.${id}`]),
+	});
+	// A draft holds the newest values, so it wins over the published vessel whatever order they come back in.
+	const byId = new Map<string, VesselDocument>();
+	for (const vessel of vessels) {
+		const id = vessel._id.replace(/^drafts\./, "");
+		if (vessel._id.startsWith("drafts.") || !byId.has(id)) {
+			byId.set(id, vessel);
+		}
+	}
+	const base = baseId ? byId.get(baseId) : undefined;
+	const largest = Math.max(...multipliers);
+
+	if (base && scaling.growth === "addVessels") {
+		const owned = typeof base.owned === "number" ? base.owned : 1;
+		const pans = Math.round(largest);
+		if (pans > owned) {
+			return `${formatMultiplier(largest)} needs ${pans} of ${base.name ?? "the base pan"}, and you own ${owned}.`;
+		}
+	}
+
+	if (scaling.growth === "sameVessel") {
+		if (!base) {
+			return "The pot this recipe is made in couldn't be found. Pick it again.";
+		}
+		if (!(typeof scaling.batchVolume === "number" && scaling.batchVolume > 0)) {
+			return "Fill in the batch volume, so batch sizes can be checked against the pot.";
+		}
+		const dimensions = vesselDimensions(base);
+		const capacity =
+			typeof base.capacity === "number" && base.capacity > 0
+				? base.capacity
+				: dimensions?.depth
+					? volumeQuarts(dimensions)
+					: undefined;
+		if (capacity === undefined) {
+			return `Give ${base.name ?? "the pot"} a capacity, or its size and depth, so batch sizes can be capped.`;
+		}
+		const fillPercent = typeof base.maxFill === "number" ? base.maxFill : 75;
+		const cap = maxBatchMultiplier({
+			capacityQuarts: capacity,
+			maxFill: fillPercent / 100,
+			batchVolumeQuarts: scaling.batchVolume,
+		});
+		const tooBig = multipliers.filter((value) => value > cap);
+		if (tooBig.length > 0) {
+			return `${tooBig.map(formatMultiplier).join(", ")} would fill ${base.name ?? "the pot"} past its ${fillPercent}% limit. It fits up to about ${formatMultiplier(cap)}.`;
+		}
+	}
+
+	// Only pans compared by size need a depth: an option with its own factor skips the size math, and
+	// the base pan matters only when some option is compared against it.
+	const comparedIds = options.filter((option) => !option.overridden).map((option) => option.id);
+	if (comparedIds.length > 0 && !base) {
+		return "Pick the base pan, so the other pans can be sized against it, or give each other pan its own factor.";
+	}
+
+	if (scaling.sizeBasis === "volume" && comparedIds.length > 0) {
+		const missingDepth = [baseId, ...comparedIds]
+			.map((id) => (id ? byId.get(id) : undefined))
+			.find((vessel) => vessel !== undefined && !(typeof vessel.depth === "number" && vessel.depth > 0));
+		if (missingDepth) {
+			return `Comparing pans by volume needs a depth on ${missingDepth.name ?? "every pan"}.`;
+		}
+	}
+
+	return true;
+};
+
+const quantityUnits = new Set([
+	"g",
+	"gram",
+	"grams",
+	"kg",
+	"oz",
+	"ounce",
+	"ounces",
+	"lb",
+	"lbs",
+	"pound",
+	"pounds",
+	"tsp",
+	"teaspoon",
+	"teaspoons",
+	"tbsp",
+	"tablespoon",
+	"tablespoons",
+	"cup",
+	"cups",
+	"ml",
+	"qt",
+	"quart",
+	"quarts",
+]);
+const numberToken = /^\d+(?:[./]\d+)?$/;
+const numberWithUnitToken = /^(\d+(?:[./]\d+)?)([a-z]+)$/;
+const leadingPunctuation = new Set(["(", "[", '"', "'", "\u201c", "\u2018"]);
+const trailingPunctuation = new Set([".", ",", ";", ":", ")", "]", "!", "?", '"', "'", "\u201d", "\u2019"]);
+
+function trimPunctuation(word: string): string {
+	let start = 0;
+	let end = word.length;
+	while (start < end && leadingPunctuation.has(word.charAt(start))) {
+		start += 1;
+	}
+	while (end > start && trailingPunctuation.has(word.charAt(end - 1))) {
+		end -= 1;
+	}
+	return word.slice(start, end);
+}
+
+/**
+ * Finds the first amount written in prose, such as "300 g" or "2 cups". Works word by word instead of
+ * with one regular expression, so long text can't make it slow.
+ */
+export function findQuantityInText(text: string): string | undefined {
+	const words = text
+		.split(/\s+/)
+		.map((word) => trimPunctuation(word).toLowerCase())
+		.filter((word) => word.length > 0);
+
+	for (const [index, word] of words.entries()) {
+		const joined = numberWithUnitToken.exec(word);
+		if (joined?.[2] && quantityUnits.has(joined[2])) {
+			return word;
+		}
+
+		const next = words[index + 1];
+		if (next !== undefined && numberToken.test(word) && quantityUnits.has(next)) {
+			return `${word} ${next}`;
+		}
+	}
+
+	return undefined;
+}
+
+type StepWithContent = { content?: Array<{ _type?: string; text?: unknown } | undefined> } | undefined;
+
+/**
+ * Warns when a step's text spells out an amount ("add the 300 g of flour"). Step text never scales,
+ * so a scaled recipe would contradict itself. Only checked once the recipe turns scaling on.
+ */
+export const warnOnStepQuantities: CustomValidator<unknown[] | undefined> = (steps, context) => {
+	if (!isScalingEnabled(context.document) || !Array.isArray(steps)) {
+		return true;
+	}
+
+	for (const [index, step] of (steps as StepWithContent[]).entries()) {
+		for (const block of step?.content ?? []) {
+			if (block?._type !== "textSection" || !Array.isArray(block.text)) {
+				continue;
+			}
+			const found = findQuantityInText(blockToString(block.text));
+			if (found) {
+				return `Step ${index + 1} mentions "${found}". Amounts in step text don't scale, so move it to the ingredient list or word the step without it.`;
+			}
+		}
 	}
 
 	return true;

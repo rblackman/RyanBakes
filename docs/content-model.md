@@ -15,7 +15,8 @@ website guards every field.
 - **Recipes**: All recipes (A to Z), Recently updated, and Recipes by tag (one list per tag in use,
   read live from the dataset, handy for reusing existing tags)
 - **Pages**: Recipes Page, Tags Page and About Page (singletons), and Other pages (`page`, including the homepage)
-- **Settings**: Global Settings (`siteConfig` singleton), Navigation (`navItem`), Units of measure (`unit`)
+- **Settings**: Global Settings (`siteConfig` singleton), Navigation (`navItem`), Units of measure (`unit`),
+  Pans and pots (`vessel`)
 
 Singletons are listed in `apps/cms/singletons.ts` and opened by fixed document IDs: `siteConfig`,
 `tagsPage`, `recipesPage` and `aboutPage`. The website finds the first three through the
@@ -24,9 +25,8 @@ its fixed ID (`aboutPageId` in `apps/website/queries/live/getAboutPage.ts`). `sa
 them from "Create new" and removes the duplicate and delete actions, so a second copy cannot be made
 by accident.
 
-The recipe editor has four tabs: Recipe (title, slug, picture, commentary, times, servings, original
-recipe, tags),
-Ingredients, Steps, and Search and sharing.
+The recipe editor has five tabs: Recipe (title, slug, picture, commentary, times, servings, original
+recipe, tags), Ingredients, Steps, Scaling, and Search and sharing.
 
 The Studio also has Vision (GROQ playground), the Presentation tool (live preview of the website in
 draft mode) and a Dashboard.
@@ -35,8 +35,9 @@ draft mode) and a Dashboard.
 
 | Type          | Purpose                                     | Key fields                                                                                                                                  |
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipe`      | A recipe page at `/recipe/[slug]`           | `title`, `slug`, `picture`, `commentary`, `preheat` (°F), `bakeTime` and `totalTime` (minutes), `serves`, optional `source` (`author`, `url`: the original recipe, credited on the page), `ingredients[]`, `steps[]`, `tags[]`, `showBakerPercentage`; SEO group: `description`, optional `ogDescription` and `openGraphImage` (fall back to `description` and `picture`; with neither image the page shares a generated title card), `disallowRobots` |
-| `unit`        | A unit of measure referenced by ingredients | `name`, `abbreviation`, `system` (Imperial/Metric), `type` (Volume/Weight), `display` (Fraction/Decimal), `noUnit`, `noCount`               |
+| `recipe`      | A recipe page at `/recipe/[slug]`           | `title`, `slug`, `picture`, `commentary`, `preheat` (°F), `bakeTime` and `totalTime` (minutes), `serves`, optional `source` (`author`, `url`: the original recipe, credited on the page), `ingredients[]`, `steps[]`, `tags[]`, `showBakerPercentage`; Scaling group: optional `scaling` (off by default; see Recipe scaling below); SEO group: `description`, optional `ogDescription` and `openGraphImage` (fall back to `description` and `picture`; with neither image the page shares a generated title card), `disallowRobots` |
+| `unit`        | A unit of measure referenced by ingredients | `name`, `abbreviation`, `system` (Imperial/Metric), `type` (Volume/Weight), `display` (Fraction/Decimal), `noUnit`, `noCount`; Scaling fieldset: `kind` (weight, volume, count, none), `milliliters` (volume units on the tsp/Tbsp/cup ladder), `rounding` |
+| `vessel`      | A pan, pot or other vessel recipes scale between | `name`, `slug`, `kind`, `shape` (round/rectangle), `diameter` or `length` and `width`, optional bottom size (sloped sides), `depth`, `capacity` (quarts), `maxFill` (%), `owned` (how many), `notes`. Sizes in inches |
 | `siteConfig`  | Global settings (singleton)                 | `title`, `tagline` and `description` (homepage hero and default meta description), `url`, `lang`, `mainNav[]` (refs to `navItem`), `homepage` (ref to `page`) |
 | `page`        | A general content page; the homepage is one | `title`, `slug`, `content[]` (`inlineImage`, `textSection`, `recipePreview`). On the homepage the blocks render below the `siteConfig` tagline |
 | `recipesPage` | Content for `/recipe` (singleton)           | `title`, `intro`, `featuredRecipe` (ref), `secondaryFeatured[]` (2 to 6 recipe refs)                                                        |
@@ -72,7 +73,11 @@ publishing, so older documents stay publishable:
 - `serves` that is not a whole number or a low-high range.
 - An ingredient not linked to any step, a bake time longer than the total time, an unusual preheat
   temperature, and descriptions longer than search engines or social sites show.
-- A `unit` whose name another unit already uses.
+- A `unit` whose name another unit already uses, or with no scaling `kind` or `rounding`.
+- With scaling on: a batch size that needs more pans than you own or would overfill the pot, a
+  same-vessel recipe with no pot, batch volume or pot capacity, other pans sized against a missing base
+  pan, a volume comparison with a pan that has no depth, an amount of `0` (use To taste), and step text
+  that spells out an amount such as "300 g", which never scales.
 
 One is an error: an ingredient's `usedInSteps` pointing at a step that does not exist, because the
 website would silently drop that ingredient from the step.
@@ -81,7 +86,7 @@ website would silently drop that ingredient from the step.
 
 | Type                 | Used in                                   | Notes                                                                                                                         |
 | -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `ingredient`         | `recipe.ingredients`                      | `name`, `amount` (a string such as `1 1/2` or `0.25`), `unit` (ref), `notes`, `usedInSteps[]` (1-based step numbers, picked with checkboxes), and a `bakers` group for baker's math |
+| `ingredient`         | `recipe.ingredients`                      | `name`, `amount` (a string such as `1 1/2` or `0.25`), `unit` (ref), `notes`, `usedInSteps[]` (1-based step numbers, picked with checkboxes), a `bakers` group for baker's math, and a `scaling` group (`behaviour`, `gramsEach`) shown when the recipe has scaling on |
 | `step`               | `recipe.steps`                            | `title` and `content[]` of `textSection` and `inlineImage`                                                                    |
 | `portableText`       | Commentary, intros, text sections         | Styles: normal, H2, H3, H4, quote. Marks: strong, em, `fraction`. Annotations: `externalLink`, `internalLink`                 |
 | `simplePortableText` | Short rich text                           | No block styles. Marks: strong, em, code, `fraction`. Same annotations                                                        |
@@ -98,6 +103,24 @@ website would silently drop that ingredient from the step.
 `Fraction`: `1/2` and `1 1/2` render as fractions, and decimals such as `0.25` are converted to the
 nearest half, third, quarter, eighth or sixteenth (`apps/website/components/ui/fraction`). Units set
 to `Decimal` show the amount as written.
+
+### Recipe scaling
+
+`recipe.scaling` lets readers pick a batch size or another pan. It is off (`enabled: false`) on every
+recipe until turned on in the Scaling tab; the website ignores it until then.
+
+- `growth`: `addVessels` makes a bigger batch in more pans (2x pizza is two pans), `sameVessel` in the
+  same pot, capped by the pot's capacity, `maxFill` and the recipe's `batchVolume` (quarts at 1x).
+- `baseVessel`: the `vessel` the recipe is written for. `vesselOptions[]` are other pans, compared by
+  `sizeBasis` (`area` or `volume`), each with an optional `factor` override and a `note`.
+- `multipliers[]`: the batch sizes offered, from 1/2x, 1x, 1 1/2x, 2x and 3x.
+- Each ingredient's `scaling.behaviour`: `linear` (default), `perVessel` (pan oil: follows pan count and
+  bottom area), `fixed`, `startLow` (a range from about 75% of linear, for heat and strong spice) or
+  `toTaste` (no amount). `gramsEach` adds a weight to scaled counts such as eggs.
+
+The math lives in `packages/recipe-scaling`. `pnpm --filter cms units:scaling` fills in the unit
+scaling fields on existing units, drafts included, without overwriting a value already set (a dry
+run unless given `--apply`).
 
 ### Ingredients and steps
 
