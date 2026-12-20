@@ -137,8 +137,9 @@ export function scaleLine(
 		return { ...blankLine(unit), toTaste: true };
 	}
 
-	if (scaled.kind === "empty" || scaled.kind === "text") {
-		const text = scaled.kind === "text" ? scaled.text : "";
+	// A fixed amount prints exactly as written: no rounding, and no move along the spoon ladder.
+	if (behaviour === "fixed" || scaled.kind === "empty" || scaled.kind === "text") {
+		const text = scaled.kind === "text" ? scaled.text : scaled.kind === "empty" ? "" : (ingredient.amount ?? "").trim();
 		return {
 			...blankLine(unit),
 			amount: text,

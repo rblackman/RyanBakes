@@ -120,6 +120,13 @@ describe("scaleLine", () => {
 		assert.equal(line.amount, "0.005");
 	});
 
+	it("prints fixed amounts as written", () => {
+		const bay = ingredient("b", { amount: "3", unit: ref("tsp"), scaling: { behaviour: "fixed" } });
+		const line = scaleLine(bay, units, buildScaleContext({ growth: "sameVessel", multiplier: 2 }));
+		assert.equal(line.amount, "3");
+		assert.equal(line.unitAbbreviation, "tsp");
+	});
+
 	it("starts low with a range", () => {
 		const chili = ingredient("c", { amount: "1", unit: ref("tsp"), scaling: { behaviour: "startLow" } });
 		const line = scaleLine(chili, units, buildScaleContext({ growth: "sameVessel", multiplier: 2 }));

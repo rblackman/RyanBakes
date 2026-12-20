@@ -48,7 +48,9 @@ function FromSearchParams({ model, children }: Props & Readonly<{ model: Scaling
 			const query = params.toString();
 			// Every choice is already on the page, so update the address without a navigation or a server
 			// request. Next.js keeps useSearchParams in step with replaceState.
-			window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
+			// Keep a step link such as #step-3.
+			const address = `${pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+			window.history.replaceState(null, "", address);
 		},
 		[pathname, searchParams],
 	);
