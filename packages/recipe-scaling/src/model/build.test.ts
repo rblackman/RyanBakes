@@ -310,6 +310,13 @@ describe("unit conversions", () => {
 		assert.equal(scaleLine(bay, all, context).alternates?.grams?.amount, "10");
 	});
 
+	it("keeps both ends of a weight range on one spoon or cup", () => {
+		const flourRange = ingredient("f", { amount: "15-60", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
+		const volume = unitConversions({ ingredients: [flourRange] }, all).f?.volume;
+		assert.equal(volume?.amount, "2-8");
+		assert.equal(volume?.unitAbbreviation, "Tbsp");
+	});
+
 	it("converts both ends of a range", () => {
 		const water = ingredient("water", { amount: "1-2", unit: ref("cup"), scaling: { gramsPerCup: 236 } });
 		assert.equal(unitConversions({ ingredients: [water] }, all).water?.grams?.amount, "236-472");

@@ -195,19 +195,31 @@ function gramsLine(grams: ReadonlyArray<number>, units: ReadonlyArray<ScalingUni
 	});
 }
 
-/** A weight as cups or spoons, on the ladder, or undefined when the parts of a range land on different rungs. */
+/**
+ * A weight as cups or spoons, on the ladder. When the ends of a range land on different rungs, both are
+ * shown in the smaller one, so 15-60 g of flour reads 2-8 Tbsp.
+ */
 function volumeLine(
 	grams: ReadonlyArray<number>,
 	perCup: number,
 	rungs: ReadonlyMap<string, ScalingUnit>,
 ): ScaledLine | undefined {
-	const moved = grams.map((value) => toLadder((value / perCup) * cupMilliliters));
-	const rungId = moved[0]?.id;
-	const target = rungId ? rungs.get(rungId) : undefined;
-	if (!target || moved.some((part) => part?.id !== rungId)) {
+	const milliliters = grams.map((value) => (value / perCup) * cupMilliliters);
+	const moved = milliliters.map((value) => toLadder(value));
+	const steps = moved.flatMap((part) => usVolumeLadder.filter((step) => step.id === part?.id));
+	const smallest = steps.reduce<(typeof steps)[number] | undefined>(
+		(least, step) => (least === undefined || step.milliliters < least.milliliters ? step : least),
+		undefined,
+	);
+	const target = smallest ? rungs.get(smallest.id) : undefined;
+	if (!smallest || !target || moved.some((part) => part === undefined)) {
 		return undefined;
 	}
-	const text = moved.map((part) => formatValue(part?.amount ?? 0, target, ruleFor(target))).join("-");
+	const sameRung = moved.every((part) => part?.id === smallest.id);
+	const amounts = sameRung
+		? moved.map((part) => part?.amount ?? 0)
+		: milliliters.map((value) => roundAmount(value / smallest.milliliters, ruleFor(target)).value);
+	const text = amounts.map((amount) => formatValue(amount, target, ruleFor(target))).join("-");
 	return convertedLine(text, target);
 }
 
