@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename);
 const withVercelToolbar = createWithVercelToolbar();
 const nextConfig = withVercelToolbar({
 	reactStrictMode: true,
+	// Workspace packages ship TypeScript source, so Next compiles them like app code.
+	transpilePackages: ["@ryan-bakes/recipe-scaling"],
 	distDir: ".next",
 	outputFileTracingRoot: path.join(__dirname, "../../"),
 	images: {

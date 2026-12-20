@@ -1,3 +1,8 @@
+/*
+ * Decimal and fraction text for amounts. Shared by the website (fraction display, structured data)
+ * and the scaling helpers, so a scaled amount reads the same way as one an editor typed.
+ */
+
 // Kitchen-friendly denominators, smallest first so the simplest match wins.
 const denominators = [2, 3, 4, 8, 16] as const;
 
@@ -81,4 +86,21 @@ export function splitAmountParts(amount: string): AmountPart[] {
 		.filter((text) => text.length > 0);
 
 	return texts.map((text, position) => ({ key: `${position}-${text}`, text }));
+}
+
+/**
+ * Writes a number as plain decimal text with at most `digits` decimals and no trailing zeros:
+ * 2 -> "2", 0.375 -> "0.375", 4.3000000001 -> "4.3".
+ */
+export function toDecimalText(value: number, digits = 4): string {
+	const fixed = value.toFixed(digits);
+	return fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+}
+
+/**
+ * Writes a number as kitchen fraction text when one is close enough: 1.5 -> "1 1/2", 0.125 -> "1/8".
+ * Falls back to decimal text ("0.3") when no common fraction fits.
+ */
+export function formatAsFraction(value: number): string {
+	return decimalToFraction(toDecimalText(value));
 }

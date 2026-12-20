@@ -19,6 +19,7 @@
 	},
 	"dependencies": {
 		"@portabletext/react": "^8.0.2",
+		"@ryan-bakes/recipe-scaling": "workspace:*",
 		"@ryan-bakes/sanity-types": "workspace:*",
 		"@sanity/client": "^8.18.0",
 		"@sanity/image-url": "^2.2.0",

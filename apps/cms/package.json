@@ -17,6 +17,7 @@
 		"preview:bypass:remove": "sanity exec scripts/set-vercel-protection-bypass.ts --with-user-token -- --remove"
 	},
 	"dependencies": {
+		"@ryan-bakes/recipe-scaling": "workspace:*",
 		"@sanity/dashboard": "^7.0.1",
 		"@sanity/ui": "^4.4.16",
 		"@sanity/vision": "^7.1.0",
