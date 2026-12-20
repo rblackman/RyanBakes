@@ -205,17 +205,18 @@ function volumeLine(
 	rungs: ReadonlyMap<string, ScalingUnit>,
 ): ScaledLine | undefined {
 	const milliliters = grams.map((value) => (value / perCup) * cupMilliliters);
-	const moved = milliliters.map((value) => toLadder(value));
+	// Zero has no rung of its own; it takes the rung of the other end.
+	const moved = milliliters.map((value) => (value > 0 ? toLadder(value) : undefined));
 	const steps = moved.flatMap((part) => usVolumeLadder.filter((step) => step.id === part?.id));
 	const smallest = steps.reduce<(typeof steps)[number] | undefined>(
 		(least, step) => (least === undefined || step.milliliters < least.milliliters ? step : least),
 		undefined,
 	);
 	const target = smallest ? rungs.get(smallest.id) : undefined;
-	if (!smallest || !target || moved.some((part) => part === undefined)) {
+	if (!smallest || !target || moved.some((part, index) => part === undefined && (milliliters[index] ?? 0) > 0)) {
 		return undefined;
 	}
-	const sameRung = moved.every((part) => part?.id === smallest.id);
+	const sameRung = moved.every((part) => part === undefined || part.id === smallest.id);
 	const amounts = sameRung
 		? moved.map((part) => part?.amount ?? 0)
 		: milliliters.map((value) => roundAmount(value / smallest.milliliters, ruleFor(target)).value);
@@ -239,7 +240,11 @@ function alternatesFor(
 		return undefined;
 	}
 	const grams = values.map((value) => toGrams(value, unit, ingredient));
-	if (!grams.every((value): value is number => value !== undefined && value > 0)) {
+	// A range may start at zero ("0-1 cup"), but something has to weigh more than nothing.
+	if (
+		!grams.every((value): value is number => value !== undefined && value >= 0) ||
+		!grams.some((value) => value > 0)
+	) {
 		return undefined;
 	}
 

@@ -317,6 +317,13 @@ describe("unit conversions", () => {
 		assert.equal(volume?.unitAbbreviation, "Tbsp");
 	});
 
+	it("converts a range that starts at zero", () => {
+		const sugar = ingredient("s", { amount: "0-1", unit: ref("cup"), scaling: { gramsPerCup: 200 } });
+		assert.equal(unitConversions({ ingredients: [sugar] }, all).s?.grams?.amount, "0-200");
+		const flourRange = ingredient("f", { amount: "0-360", unit: ref("gram"), scaling: { gramsPerCup: 120 } });
+		assert.equal(unitConversions({ ingredients: [flourRange] }, all).f?.volume?.amount, "0-3");
+	});
+
 	it("converts both ends of a range", () => {
 		const water = ingredient("water", { amount: "1-2", unit: ref("cup"), scaling: { gramsPerCup: 236 } });
 		assert.equal(unitConversions({ ingredients: [water] }, all).water?.grams?.amount, "236-472");
