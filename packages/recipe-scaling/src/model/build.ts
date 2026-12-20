@@ -380,7 +380,9 @@ export function scaleLine(
 	let grams: string | undefined;
 	const gramsEach = conversion.gramsEach;
 	if (approximate && gramsEach !== undefined && scaled.kind === "quantity") {
-		grams = `${toDecimalText(roundAmount(scaled.value * gramsEach, "grams").value)} g`;
+		const weight = `${toDecimalText(roundAmount(scaled.value * gramsEach, "grams").value)} g`;
+		// A weight from a range is only close, so say so here too.
+		grams = conversion.eachApproximate ? `about ${weight}` : weight;
 	}
 
 	return {

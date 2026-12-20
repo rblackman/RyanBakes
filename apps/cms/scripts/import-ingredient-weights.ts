@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { weightValues } from "@ryan-bakes/recipe-scaling";
+import { parseGrams, weightValues } from "@ryan-bakes/recipe-scaling";
 import { getCliClient } from "sanity/cli";
 
 /**
@@ -26,21 +27,51 @@ import { getCliClient } from "sanity/cli";
  * the source's data, used here only to calculate.
  */
 
+// The file is read as unknown JSON and each field is checked, so one bad row is listed instead of
+// stopping the import.
 type Row = Readonly<{
-	name?: string;
-	volume?: string;
-	grams?: string | number;
-	aliases?: ReadonlyArray<string>;
-	notes?: string;
+	name: string | undefined;
+	volume: string;
+	grams: string | number | undefined;
+	aliases: ReadonlyArray<string>;
+	notes: string | undefined;
 }>;
 
-type SourceFile = Readonly<{
-	source?: Readonly<{ name?: string; url?: string; importedAt?: string }>;
-	rows?: ReadonlyArray<Row>;
-}>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/** A row's fields, or the reason the row can't be read. */
+function readRow(value: unknown): Row | string {
+	if (!isRecord(value)) {
+		return "not an object";
+	}
+	const { name, volume, grams, aliases, notes } = value;
+	if (volume !== undefined && typeof volume !== "string") {
+		return "volume is not text";
+	}
+	if (grams !== undefined && typeof grams !== "string" && typeof grams !== "number") {
+		return "grams is not text or a number";
+	}
+	if (aliases !== undefined && !(Array.isArray(aliases) && aliases.every((alias) => typeof alias === "string"))) {
+		return "aliases is not a list of text";
+	}
+	return {
+		name: text(name),
+		volume: typeof volume === "string" ? volume.trim() : "",
+		grams,
+		aliases: (aliases ?? []).map((alias) => alias.trim()).filter((alias) => alias.length > 0),
+		notes: text(notes),
+	};
+}
 
 type Existing = {
 	_id: string;
+	_rev: string;
 	name?: string | null;
 	volume?: string | null;
 	gramsMin?: number | null;
@@ -73,8 +104,18 @@ function slugify(text: string): string {
 		.replace(/[\u0300-\u036f]/g, "")
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
-		.slice(0, 80)
+		.slice(0, 40)
 		.replace(/^-|-$/g, "");
+}
+
+/**
+ * A stable id for one source's row: a readable part from the name, and a digest of the full source
+ * and name so two rows never share an id, whatever script they're written in. Under 70 characters.
+ */
+function weightId(sourceName: string, name: string): string {
+	const digest = createHash("sha256").update(`${sourceName}\u0000${name}`).digest("hex").slice(0, 20);
+	const readable = slugify(name);
+	return readable ? `ingredientWeight-${readable}-${digest}` : `ingredientWeight-${digest}`;
 }
 
 function fileArguments(argv: ReadonlyArray<string>): string[] {
@@ -136,60 +177,63 @@ async function main() {
 	const skipped: string[] = [];
 	const duplicates: string[] = [];
 
+	const malformed: string[] = [];
+
 	for (const file of files) {
-		const parsed = JSON.parse(await readFile(file, "utf8")) as SourceFile;
-		const sourceName = parsed.source?.name?.trim();
-		if (!sourceName) {
-			console.error(`${file}: the source needs a name.`);
+		const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+		const source = isRecord(parsed) && isRecord(parsed.source) ? parsed.source : undefined;
+		const sourceName = text(source?.name);
+		const rows = isRecord(parsed) && Array.isArray(parsed.rows) ? parsed.rows : undefined;
+		if (!sourceName || !rows) {
+			console.error(`${file}: needs a source with a name and a list of rows.`);
 			process.exitCode = 1;
 			return;
 		}
-		const source = {
+		const url = text(source?.url);
+		const sourceFields = {
 			name: sourceName,
-			...(parsed.source?.url ? { url: parsed.source.url } : {}),
-			importedAt: parsed.source?.importedAt ?? today,
+			...(url ? { url } : {}),
+			importedAt: text(source?.importedAt) ?? today,
 		};
 
-		for (const row of parsed.rows ?? []) {
-			const name = row.name?.trim();
-			const volume = row.volume?.trim() ?? "";
-			const values = weightValues(volume, row.grams);
-			if (!name || !values) {
-				skipped.push(`${name ?? "(no name)"}: "${volume}" = "${row.grams ?? ""}" (${sourceName})`);
-				continue;
+		rows.forEach((value, index) => {
+			const row = readRow(value);
+			if (typeof row === "string") {
+				malformed.push(`${file} row ${index + 1}: ${row}`);
+				return;
 			}
-			// slugify never leaves "--", so the double hyphen keeps source and name apart: "a-b" + "c" and
-			// "a" + "b-c" get different ids.
-			const id = `ingredientWeight-${slugify(sourceName)}--${slugify(name)}`;
+			const name = row.name;
+			const values = weightValues(row.volume, row.grams);
+			const range = parseGrams(row.grams);
+			if (!name || !values || !range) {
+				skipped.push(`${name ?? "(no name)"}: "${row.volume}" = "${row.grams ?? ""}" (${sourceName})`);
+				return;
+			}
+			const id = weightId(sourceName, name);
 			if (planned.has(id)) {
 				duplicates.push(`${name} (${sourceName})`);
-				continue;
+				return;
 			}
-			const grams = String(row.grams)
-				.split(/\s*(?:to|-|–)\s*/)
-				.map(Number);
-			const gramsMin = grams[0] ?? 0;
-			const gramsMax = grams.length > 1 && (grams[1] ?? 0) > gramsMin ? grams[1] : undefined;
 			planned.set(id, {
 				_id: id,
 				name,
-				volume,
-				gramsMin,
-				gramsMax,
+				volume: row.volume,
+				gramsMin: range.min,
+				gramsMax: range.max > range.min ? range.max : undefined,
 				gramsPerCup: values.gramsPerCup,
 				gramsEach: values.gramsEach,
-				eachLabel: values.gramsEach === undefined ? undefined : eachLabelFrom(volume),
-				aliases: (row.aliases ?? []).map((alias) => alias.trim()).filter((alias) => alias.length > 0),
-				notes: row.notes?.trim() || undefined,
-				source,
+				eachLabel: values.gramsEach === undefined ? undefined : eachLabelFrom(row.volume),
+				aliases: row.aliases,
+				notes: row.notes,
+				source: sourceFields,
 			});
-		}
+		});
 	}
 
 	const client = getCliClient({ apiVersion: "2025-02-19" }).withConfig({ perspective: "raw" });
 	const ids = [...planned.keys()];
 	const existing = await client.fetch<Existing[]>(
-		`*[_id in $ids]{_id, name, volume, gramsMin, gramsMax, gramsPerCup, gramsEach, eachLabel, keepOnImport, aliases, source}`,
+		`*[_id in $ids]{_id, _rev, name, volume, gramsMin, gramsMax, gramsPerCup, gramsEach, eachLabel, keepOnImport, aliases, source}`,
 		{ ids: [...ids, ...ids.map((id) => `drafts.${id}`)] },
 	);
 	const byId = new Map(existing.map((document) => [document._id, document]));
@@ -237,6 +281,9 @@ async function main() {
 	if (skipped.length > 0) {
 		console.log(`\nSkipped, no conversion (${skipped.length}):\n  ${skipped.join("\n  ")}`);
 	}
+	if (malformed.length > 0) {
+		console.log(`\nSkipped, can't be read (${malformed.length}):\n  ${malformed.join("\n  ")}`);
+	}
 	if (drafted.length > 0) {
 		console.log(
 			`\nSkipped, unpublished edits in the Studio (${drafted.length}); publish or discard them, then import again:\n  ${drafted.join("\n  ")}`,
@@ -256,44 +303,59 @@ async function main() {
 		return;
 	}
 
-	// In batches, so one transaction stays well under the API's size limit.
+	// In batches, so one transaction stays well under the API's size limit. New entries are created
+	// whole, so one that appeared since the read fails instead of being patched; changed entries are
+	// patched only at the revision read, so an edit made meanwhile (a new alias, Keep my changes)
+	// stops the batch. Either way, run the import again for a fresh plan.
+	const newIds = new Set(created.map((row) => row._id));
 	for (let start = 0; start < writes.length; start += 100) {
 		const transaction = client.transaction();
 		for (const row of writes.slice(start, start + 100)) {
-			transaction.createIfNotExists({ _id: row._id, _type: "ingredientWeight", name: row.name });
+			const fields = {
+				name: row.name,
+				volume: row.volume,
+				gramsMin: row.gramsMin,
+				source: row.source,
+				...(row.gramsMax === undefined ? {} : { gramsMax: row.gramsMax }),
+				...(row.gramsPerCup === undefined ? {} : { gramsPerCup: row.gramsPerCup }),
+				...(row.gramsEach === undefined ? {} : { gramsEach: row.gramsEach }),
+				...(row.eachLabel === undefined ? {} : { eachLabel: row.eachLabel }),
+			};
+			if (newIds.has(row._id)) {
+				transaction.create({
+					_id: row._id,
+					_type: "ingredientWeight",
+					...fields,
+					...(row.aliases.length > 0 ? { aliases: [...row.aliases] } : {}),
+					...(row.notes ? { notes: row.notes } : {}),
+					keepOnImport: false,
+				});
+				continue;
+			}
+			const current = byId.get(row._id);
+			if (!current) {
+				continue;
+			}
+			const unset = ["gramsMax", "gramsPerCup", "gramsEach", "eachLabel"].filter((key) => !(key in fields));
+			// Aliases you added stay; the source's are added once.
+			const aliases = [...new Set([...(current.aliases ?? []), ...row.aliases])];
 			transaction.patch(row._id, (patch) => {
-				const set: Record<string, unknown> = {
-					name: row.name,
-					volume: row.volume,
-					gramsMin: row.gramsMin,
-					source: row.source,
-				};
-				const unset: string[] = [];
-				for (const [key, value] of Object.entries({
-					gramsMax: row.gramsMax,
-					gramsPerCup: row.gramsPerCup,
-					gramsEach: row.gramsEach,
-					eachLabel: row.eachLabel,
-				})) {
-					if (value === undefined) {
-						unset.push(key);
-					} else {
-						set[key] = value;
-					}
-				}
-				// Aliases you added stay; the source's are added once.
-				const aliases = [...new Set([...(byId.get(row._id)?.aliases ?? []), ...row.aliases])];
-				if (aliases.length > 0) {
-					set.aliases = aliases;
-				}
-				let next = patch.set(set).setIfMissing({ keepOnImport: false });
+				let next = patch.ifRevisionId(current._rev).set(aliases.length > 0 ? { ...fields, aliases } : fields);
 				if (row.notes) {
 					next = next.setIfMissing({ notes: row.notes });
 				}
 				return unset.length > 0 ? next.unset(unset) : next;
 			});
 		}
-		await transaction.commit();
+		try {
+			await transaction.commit();
+		} catch (error) {
+			const done = Math.min(start, writes.length);
+			console.error(
+				`\nStopped after ${done} of ${writes.length}: an entry changed or appeared since the plan was made. Run the import again.`,
+			);
+			throw error;
+		}
 	}
 	console.log(`\nWrote ${writes.length} entries.`);
 }

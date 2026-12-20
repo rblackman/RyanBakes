@@ -16,6 +16,14 @@ describe("parseMeasure", () => {
 		assert.equal(parseMeasure("2 to 3 cups"), undefined);
 		assert.deepEqual(parseMeasure("1 cup, packed"), { kind: "volume", cups: 1 });
 		assert.deepEqual(parseMeasure("1 cup sifted"), { kind: "volume", cups: 1 });
+		assert.deepEqual(parseMeasure("1 tbsp."), { kind: "volume", cups: 1 / 16 });
+		assert.equal(parseMeasure("4 oz."), undefined);
+	});
+
+	it("reads metric volumes", () => {
+		const measure = parseMeasure("100 mL");
+		assert.equal(measure?.kind, "volume");
+		assert.ok(measure?.kind === "volume" && Math.abs(measure.cups - 100 / 236.5882365) < 1e-9);
 	});
 
 	it("goes by the words before any parentheses", () => {
@@ -58,6 +66,7 @@ describe("weightValues", () => {
 	it("gives grams each for counts", () => {
 		assert.deepEqual(weightValues("1 large", "50"), { gramsEach: 50, approximate: false });
 		assert.deepEqual(weightValues("6 crackers", "28"), { gramsEach: 4.67, approximate: false });
+		assert.deepEqual(weightValues("1000 poppy seeds", "0.4"), { gramsEach: 0.0004, approximate: false });
 	});
 
 	it("gives nothing without a measure or a weight", () => {

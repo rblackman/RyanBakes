@@ -87,6 +87,14 @@ describe("scaleLine", () => {
 		assert.equal(line.unitAbbreviation, "Tbsp");
 	});
 
+	it("says about for a count's weight that comes from a range", () => {
+		const eggs = ingredient("eggs", { amount: "1", unit: ref("large"), scaling: { weight: ref("w-egg") } });
+		const weights = new Map([["w-egg", { _id: "w-egg", gramsEach: 50, gramsMin: 45, gramsMax: 55 }]]);
+		const context = buildScaleContext({ growth: "addVessels", multiplier: 1, sizeFactor: 1.44 });
+		const line = scaleLine(eggs, units, context, undefined, weights);
+		assert.equal(line.grams, "about 72 g");
+	});
+
 	it("rounds counts and gives their weight", () => {
 		const eggs = ingredient("eggs", { amount: "1", unit: ref("large"), scaling: { gramsEach: 50 } });
 		const line = scaleLine(eggs, units, buildScaleContext({ growth: "addVessels", multiplier: 1, sizeFactor: 1.44 }));

@@ -14,6 +14,8 @@ const cupsPerUnit: ReadonlyArray<Readonly<{ words: ReadonlyArray<string>; cups: 
 	{ words: ["fluid ounce", "fluid ounces", "fl oz", "fl. oz."], cups: 1 / 8 },
 	{ words: ["pint", "pints"], cups: 2 },
 	{ words: ["quart", "quarts", "qt"], cups: 4 },
+	{ words: ["milliliter", "milliliters", "millilitre", "millilitres", "ml"], cups: 1 / 236.5882365 },
+	{ words: ["liter", "liters", "litre", "litres", "l"], cups: 1000 / 236.5882365 },
 ];
 
 // Weights aren't measures to weigh: "100 g" weighing 100 g says nothing per cup or per item.
@@ -66,8 +68,8 @@ export function parseMeasure(text: string | undefined): Measure | undefined {
 	if (amount === undefined || amount <= 0 || words.length === 0 || /\d/.test(words)) {
 		return undefined;
 	}
-	// "cup, packed" and "cup sifted" are still cups.
-	const unitWords = (words.split(",")[0] ?? "").trim();
+	// "cup, packed" and "cup sifted" are still cups, and "tbsp." and "oz." read as tbsp and oz.
+	const unitWords = (words.split(",")[0] ?? "").replace(/\./g, "").trim();
 	for (const unit of cupsPerUnit) {
 		if (unit.words.some((word) => unitWords === word || unitWords.startsWith(`${word} `))) {
 			return { kind: "volume", cups: amount * unit.cups };
@@ -107,8 +109,10 @@ export type WeightValues = Readonly<{
 	approximate: boolean;
 }>;
 
+/** Two decimals under 10, one above; a tiny factor such as 0.0004 g each keeps its full value. */
 function round(value: number): number {
-	return Number(value.toFixed(value < 10 ? 2 : 1));
+	const rounded = Number(value.toFixed(value < 10 ? 2 : 1));
+	return rounded > 0 ? rounded : value;
 }
 
 /**
