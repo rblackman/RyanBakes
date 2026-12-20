@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - "apps/cms/**"
+      # The Studio bundles the shared amount grammar and scaling math.
+      - "packages/recipe-scaling/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
