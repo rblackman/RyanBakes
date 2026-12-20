@@ -1,6 +1,7 @@
 import {
 	buildScalingModel,
 	multiplierLabel,
+	normalizeAmountToFractions,
 	type ScaledLine,
 	type ScalingIngredient,
 	type ScalingRecipe,
@@ -12,7 +13,8 @@ import { Button, Card, Flex, Select, Stack, Text } from "@sanity/ui";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { type ObjectInputProps, useClient, useFormValue } from "sanity";
 
-const apiVersion = "2025-01-01";
+// The drafts perspective needs API version 2025-02-19 or later.
+const apiVersion = "2025-02-19";
 const unitsQuery = `*[_type == "unit"]{_id, name, abbreviation, display, noUnit, noCount, kind, milliliters, rounding}`;
 const vesselsQuery = `*[_type == "vessel"]{_id, name, slug, shape, diameter, bottomDiameter, length, width, bottomLength, bottomWidth, depth, capacity, maxFill, owned}`;
 
@@ -21,7 +23,7 @@ type Lookups = Readonly<{ units: ScalingUnit[]; vessels: ScalingVessel[] }>;
 type LookupState =
 	| Readonly<{ status: "loading" }>
 	| Readonly<{ status: "failed"; retry: () => void }>
-	| Readonly<{ status: "ready"; lookups: Lookups }>;
+	| Readonly<{ status: "ready"; lookups: Lookups; following: boolean; retry: () => void }>;
 
 /**
  * Units and pans with unpublished edits applied, so the preview matches what the editor sees. Loads
@@ -31,14 +33,24 @@ function useLookups(): LookupState {
 	const client = useClient({ apiVersion });
 	const [state, setState] = useState<LookupState>({ status: "loading" });
 	const [round, setRound] = useState(0);
-	const retry = useCallback(() => setRound((value) => value + 1), []);
+	const [listenRound, setListenRound] = useState(0);
+	const [following, setFollowing] = useState(true);
+	const retry = useCallback(() => {
+		setRound((value) => value + 1);
+		setListenRound((value) => value + 1);
+	}, []);
 
 	useEffect(() => {
+		// `listenRound` changes on a retry, which starts a new subscription after one failed.
+		if (listenRound < 0) {
+			return;
+		}
+		setFollowing(true);
 		const subscription = client
 			.listen(`*[_type in ["unit", "vessel"]]`, {}, { includeResult: false, visibility: "query" })
-			.subscribe({ next: () => setRound((value) => value + 1), error: () => undefined });
+			.subscribe({ next: () => setRound((value) => value + 1), error: () => setFollowing(false) });
 		return () => subscription.unsubscribe();
-	}, [client]);
+	}, [client, listenRound]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -50,7 +62,7 @@ function useLookups(): LookupState {
 		Promise.all([drafts.fetch<ScalingUnit[]>(unitsQuery), drafts.fetch<ScalingVessel[]>(vesselsQuery)])
 			.then(([units, vessels]) => {
 				if (!cancelled) {
-					setState({ status: "ready", lookups: { units, vessels } });
+					setState({ status: "ready", lookups: { units, vessels }, following: true, retry });
 				}
 			})
 			.catch(() => {
@@ -63,13 +75,14 @@ function useLookups(): LookupState {
 		};
 	}, [client, round, retry]);
 
-	return state;
+	return state.status === "ready" ? { ...state, following } : state;
 }
 
 /** An ingredient's amount as written, the way the site shows it at 1x in the recipe's own pan. */
 function writtenText(ingredient: ScalingIngredient, units: ReadonlyArray<ScalingUnit>): string {
 	const unit = units.find(({ _id }) => _id === ingredient.unit?._ref);
-	const amount = unit?.noCount ? "" : (ingredient.amount ?? "").trim();
+	const typed = (ingredient.amount ?? "").trim();
+	const amount = unit?.noCount ? "" : unit?.display === "Fraction" ? normalizeAmountToFractions(typed) : typed;
 	const unitText = unit && !unit.noUnit ? (unit.abbreviation ?? "") : "";
 	return [amount, unitText].filter((part) => part.length > 0).join(" ");
 }
@@ -83,7 +96,7 @@ function lineText(line: ScaledLine | undefined): string {
 	}
 	const parts = [
 		line.approximate ? "about" : "",
-		line.showAmount ? line.amount : "",
+		line.showAmount ? (line.display === "Fraction" ? normalizeAmountToFractions(line.amount) : line.amount) : "",
 		line.showUnit ? line.unitAbbreviation : "",
 		line.grams ? `(${line.grams})` : "",
 	];
@@ -113,7 +126,10 @@ function ScalingPreview() {
 			{ slug: undefined, label: base?.name ?? "Original pan" },
 			...(document?.scaling?.vesselOptions ?? []).flatMap((option) => {
 				const vessel = option.vessel?._ref ? byId.get(option.vessel._ref) : undefined;
-				return vessel ? [{ slug: vessel.slug?.current ?? vessel._id, label: vessel.name ?? "Another pan" }] : [];
+				// The model skips another entry for the base pan, so the preview does too.
+				return vessel && vessel._id !== base?._id
+					? [{ slug: vessel.slug?.current ?? vessel._id, label: vessel.name ?? "Another pan" }]
+					: [];
 			}),
 		];
 		return pans.flatMap((pan) =>
@@ -166,6 +182,14 @@ function ScalingPreview() {
 				<Text size={1} weight="semibold">
 					Preview: what readers see
 				</Text>
+				{lookupState.status === "ready" && !lookupState.following && (
+					<Flex align="center" gap={3} justify="space-between">
+						<Text size={1} muted>
+							The preview stopped following pan and unit edits.
+						</Text>
+						<Button text="Reconnect" mode="ghost" fontSize={1} onClick={lookupState.retry} />
+					</Flex>
+				)}
 				<Select
 					value={current?.key ?? model.baseKey}
 					onChange={(event: ChangeEvent<HTMLSelectElement>) => setSelected(event.currentTarget.value)}
