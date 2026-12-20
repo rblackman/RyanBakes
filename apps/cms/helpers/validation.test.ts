@@ -122,11 +122,27 @@ describe("validateScalingSetup", () => {
 		const lloydPair = { ...lloyd, owned: 2 };
 		const sheets = { ...lloyd, _id: "sheet", name: "Eighth sheet", owned: 4 };
 		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloydPair, sheets])), true);
+		const unsized = { ...sheets, diameter: undefined };
+		const unsizedOption = { ...scaling, vesselOptions: [{ vessel: { _ref: "sheet" } }] };
+		assert.equal(
+			await validateScalingSetup(unsizedOption, contextWith({}, [lloydPair, unsized])),
+			"4x needs 4 of Lloyd 12-inch, and you own 2.",
+		);
 		const fewSheets = { ...sheets, owned: 3 };
 		assert.equal(
 			await validateScalingSetup(scaling, contextWith({}, [lloydPair, fewSheets])),
 			"4x needs 4 of one pan, and you own at most 3 of any pan here.",
 		);
+	});
+
+	it("doesn't count pans for a recipe with no base pan", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "addVessels",
+			vesselOptions: [{ vessel: { _ref: "lloyd" }, factor: 1 }],
+			multipliers: [1, 4],
+		};
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloyd])), true);
 	});
 
 	it("warns when a batch would overfill the pot", async () => {

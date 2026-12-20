@@ -277,19 +277,25 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 	const base = baseId ? byId.get(baseId) : undefined;
 	const largest = Math.max(...multipliers);
 
-	if (scaling.growth === "addVessels") {
+	// With no base pan the recipe as written takes any batch, so there is nothing to count.
+	if (base && scaling.growth === "addVessels") {
 		// The site offers each batch only in the pans you own enough of, so the largest batch needs just
-		// one pan, the recipe's own or another option, that you have that many of.
+		// one pan, the recipe's own or another option, that you have that many of. Like the site, count
+		// only options it can size: one with its own factor, or one whose size it can compare.
 		const pans = Math.round(largest);
-		const candidates = [base, ...options.map((option) => byId.get(option.id))].filter(
-			(vessel): vessel is VesselDocument => vessel !== undefined,
-		);
+		const baseSized = vesselDimensions(base) !== undefined;
+		const alternatives = options.flatMap((option) => {
+			const vessel = byId.get(option.id);
+			if (!vessel || option.id === baseId) {
+				return [];
+			}
+			return option.overridden || (baseSized && vesselDimensions(vessel) !== undefined) ? [vessel] : [];
+		});
+		const candidates = [base, ...alternatives];
 		const ownedOf = (vessel: VesselDocument) => (typeof vessel.owned === "number" ? vessel.owned : 1);
-		const enough = candidates.some((vessel) => ownedOf(vessel) >= pans);
-		if (candidates.length > 0 && !enough) {
-			const [only] = candidates;
-			if (candidates.length === 1 && only) {
-				return `${formatMultiplier(largest)} needs ${pans} of ${only.name ?? "the base pan"}, and you own ${ownedOf(only)}.`;
+		if (!candidates.some((vessel) => ownedOf(vessel) >= pans)) {
+			if (candidates.length === 1) {
+				return `${formatMultiplier(largest)} needs ${pans} of ${base.name ?? "the base pan"}, and you own ${ownedOf(base)}.`;
 			}
 			const most = Math.max(...candidates.map(ownedOf));
 			return `${formatMultiplier(largest)} needs ${pans} of one pan, and you own at most ${most} of any pan here.`;
