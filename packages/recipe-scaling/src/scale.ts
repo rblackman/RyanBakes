@@ -15,7 +15,7 @@ export type Behaviour = "linear" | "perVessel" | "fixed" | "startLow" | "toTaste
 export type Growth = "addVessels" | "sameVessel";
 
 export type ScaleContext = Readonly<{
-	/** The batch multiplier the reader picked: 0.5, 1, 2, 3. */
+	/** The batch multiplier the reader picked: 0.5, 1, 1.5, 2, 3 or 4. */
 	multiplier: number;
 	/** How many pans the batch is made in. */
 	vesselCount: number;

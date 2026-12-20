@@ -111,6 +111,24 @@ describe("validateScalingSetup", () => {
 		);
 	});
 
+	it("allows a batch that only another pan you own enough of can make", async () => {
+		const scaling = {
+			enabled: true,
+			growth: "addVessels",
+			baseVessel: { _ref: "lloyd" },
+			vesselOptions: [{ vessel: { _ref: "sheet" }, factor: 1 }],
+			multipliers: [1, 4],
+		};
+		const lloydPair = { ...lloyd, owned: 2 };
+		const sheets = { ...lloyd, _id: "sheet", name: "Eighth sheet", owned: 4 };
+		assert.equal(await validateScalingSetup(scaling, contextWith({}, [lloydPair, sheets])), true);
+		const fewSheets = { ...sheets, owned: 3 };
+		assert.equal(
+			await validateScalingSetup(scaling, contextWith({}, [lloydPair, fewSheets])),
+			"4x needs 4 of one pan, and you own at most 3 of any pan here.",
+		);
+	});
+
 	it("warns when a batch would overfill the pot", async () => {
 		const scaling = {
 			enabled: true,

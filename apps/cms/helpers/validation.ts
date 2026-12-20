@@ -277,11 +277,22 @@ export const validateScalingSetup: CustomValidator<RecipeScaling> = async (scali
 	const base = baseId ? byId.get(baseId) : undefined;
 	const largest = Math.max(...multipliers);
 
-	if (base && scaling.growth === "addVessels") {
-		const owned = typeof base.owned === "number" ? base.owned : 1;
+	if (scaling.growth === "addVessels") {
+		// The site offers each batch only in the pans you own enough of, so the largest batch needs just
+		// one pan, the recipe's own or another option, that you have that many of.
 		const pans = Math.round(largest);
-		if (pans > owned) {
-			return `${formatMultiplier(largest)} needs ${pans} of ${base.name ?? "the base pan"}, and you own ${owned}.`;
+		const candidates = [base, ...options.map((option) => byId.get(option.id))].filter(
+			(vessel): vessel is VesselDocument => vessel !== undefined,
+		);
+		const ownedOf = (vessel: VesselDocument) => (typeof vessel.owned === "number" ? vessel.owned : 1);
+		const enough = candidates.some((vessel) => ownedOf(vessel) >= pans);
+		if (candidates.length > 0 && !enough) {
+			const [only] = candidates;
+			if (candidates.length === 1 && only) {
+				return `${formatMultiplier(largest)} needs ${pans} of ${only.name ?? "the base pan"}, and you own ${ownedOf(only)}.`;
+			}
+			const most = Math.max(...candidates.map(ownedOf));
+			return `${formatMultiplier(largest)} needs ${pans} of one pan, and you own at most ${most} of any pan here.`;
 		}
 	}
 

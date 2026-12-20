@@ -232,6 +232,7 @@ export default defineType({
 				defineField({
 					name: "multipliers",
 					title: "Batch sizes",
+					description: "When the recipe adds pans, each size is offered only in the pans you own enough of.",
 					type: "array",
 					of: [defineArrayMember({ type: "number" })],
 					options: {
@@ -241,6 +242,7 @@ export default defineType({
 							{ title: "1 1/2x", value: 1.5 },
 							{ title: "2x", value: 2 },
 							{ title: "3x", value: 3 },
+							{ title: "4x", value: 4 },
 						],
 						layout: "grid",
 					},
