@@ -1,6 +1,6 @@
+import { splitAmountParts } from "@ryan-bakes/recipe-scaling";
 import { useMemo } from "react";
 import "server-only";
-import { splitAmountParts } from "./decimal-to-fraction";
 import styles from "./fraction.module.css";
 
 function FractionPart({ val }: { val: string }) {

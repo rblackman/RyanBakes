@@ -47,6 +47,8 @@ Core principle:
 │       ├── scripts/            validate-env.ts
 │       └── flags.ts            Vercel feature flags
 ├── packages/
+│   ├── recipe-scaling/         pure functions for amounts: parsing, fractions, scaling, rounding,
+│   │                           the spoon and cup ladder, pan geometry and baker's percentages
 │   └── sanity-types/           generated sanity.types.ts (gitignored)
 ├── docs/                       content model and deployment guides
 └── .agents/ .claude/           vendored AI agent skills (see AGENTS.md)
@@ -80,6 +82,15 @@ apps/cms/schemas  ──sanity schema extract──▶  apps/cms/schema.json
 4. **Rendering.** Pages are server components. Only a few leaf components are client components
    (`bake-mode-toggle`, `disable-draft-mode`). The `Image` component is a server component that
    renders `next-sanity`'s image component. No Sanity client runs in the browser.
+
+### Recipe amounts and scaling
+
+`packages/recipe-scaling` holds the pure functions both apps use for ingredient amounts: the amount
+grammar (Studio's amount warning and the website read amounts the same way), decimal-to-fraction
+text, and the scaling core (per-ingredient behaviour, rounding by unit, the teaspoon/tablespoon/cup
+ladder, pan area and volume, and baker's percentage math). It has no dependencies and ships
+TypeScript source, so the website lists it in `transpilePackages`. Tests sit next to each module and
+run with `pnpm test`.
 
 ### Two kinds of queries
 

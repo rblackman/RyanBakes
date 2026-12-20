@@ -1,3 +1,4 @@
+import { checkAmountText } from "@ryan-bakes/recipe-scaling";
 import type { CustomValidator } from "sanity";
 import blockToString from "./blockToString";
 
@@ -41,47 +42,13 @@ export const warnOnUnusedTag: CustomValidator<string | undefined> = async (tag, 
 	return `No recipe uses the tag "${trimmed}", so it will not show on the site. Tags must match exactly, including case.`;
 };
 
-// A single quantity: "2", "0.25", ".5", "1/2" or "1 1/2".
-const quantity = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?|\.\d+)`;
-const numericAmountPattern = new RegExp(String.raw`^${quantity}(?:\s*-\s*${quantity})?$`);
-const wordAmountPattern = /^[A-Za-z][A-Za-z\s'-]*$/;
-const fractionPattern = /(\d+)\/(\d+)/g;
-const commaDecimalPattern = /^\d+,\d+$/;
-const unitInAmountPattern = /^[\d\s./-]+[A-Za-z]/;
-const amountHelp = "Use a number (2, 0.25), a fraction (1/2, 1 1/2), a range (2-3) or a word such as Pinch.";
-
 /**
  * Checks the shape of an ingredient amount. The website turns decimals into fractions for units
- * shown as fractions, so the amount has to be something it can read.
+ * shown as fractions and scales amounts, so the amount has to be something it can read. The grammar
+ * lives in @ryan-bakes/recipe-scaling, shared with the website.
  */
 export const validateAmount: CustomValidator<string | undefined> = (amount) => {
-	const trimmed = amount?.trim();
-	if (!trimmed) {
-		return true;
-	}
-
-	if (commaDecimalPattern.test(trimmed)) {
-		return `Use a dot for decimals, e.g. ${trimmed.replace(",", ".")}.`;
-	}
-
-	if (wordAmountPattern.test(trimmed)) {
-		return true;
-	}
-
-	if (!numericAmountPattern.test(trimmed)) {
-		if (unitInAmountPattern.test(trimmed)) {
-			return `Put the unit in the Unit field, not in the amount. ${amountHelp}`;
-		}
-		return amountHelp;
-	}
-
-	for (const [, numerator, denominator] of trimmed.matchAll(fractionPattern)) {
-		if (Number(denominator) === 0) {
-			return `${numerator}/${denominator} divides by zero.`;
-		}
-	}
-
-	return true;
+	return checkAmountText(amount) ?? true;
 };
 
 const servesPattern = /^(\d+)(?:\s*-\s*(\d+))?$/;
