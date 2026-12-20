@@ -2,13 +2,14 @@ import {
 	buildScalingModel,
 	multiplierLabel,
 	type ScaledLine,
+	type ScalingIngredient,
 	type ScalingRecipe,
 	type ScalingUnit,
 	type ScalingVessel,
 	variantKey,
 } from "@ryan-bakes/recipe-scaling";
-import { Card, Flex, Select, Stack, Text } from "@sanity/ui";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import { Button, Card, Flex, Select, Stack, Text } from "@sanity/ui";
+import { type ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { type ObjectInputProps, useClient, useFormValue } from "sanity";
 
 const apiVersion = "2025-01-01";
@@ -17,31 +18,60 @@ const vesselsQuery = `*[_type == "vessel"]{_id, name, slug, shape, diameter, bot
 
 type Lookups = Readonly<{ units: ScalingUnit[]; vessels: ScalingVessel[] }>;
 
-/** Units and pans with unpublished edits applied, so the preview matches what the editor sees. */
-function useLookups(): Lookups | undefined {
+type LookupState =
+	| Readonly<{ status: "loading" }>
+	| Readonly<{ status: "failed"; retry: () => void }>
+	| Readonly<{ status: "ready"; lookups: Lookups }>;
+
+/**
+ * Units and pans with unpublished edits applied, so the preview matches what the editor sees. Loads
+ * again whenever a unit or pan changes, so an open preview follows edits made in another pane.
+ */
+function useLookups(): LookupState {
 	const client = useClient({ apiVersion });
-	const [lookups, setLookups] = useState<Lookups>();
+	const [state, setState] = useState<LookupState>({ status: "loading" });
+	const [round, setRound] = useState(0);
+	const retry = useCallback(() => setRound((value) => value + 1), []);
+
+	useEffect(() => {
+		const subscription = client
+			.listen(`*[_type in ["unit", "vessel"]]`, {}, { includeResult: false, visibility: "query" })
+			.subscribe({ next: () => setRound((value) => value + 1), error: () => undefined });
+		return () => subscription.unsubscribe();
+	}, [client]);
 
 	useEffect(() => {
 		let cancelled = false;
 		const drafts = client.withConfig({ perspective: "drafts" });
+		// `round` changes on a retry or an edit to a unit or pan; reading it here loads again.
+		if (round < 0) {
+			return;
+		}
 		Promise.all([drafts.fetch<ScalingUnit[]>(unitsQuery), drafts.fetch<ScalingVessel[]>(vesselsQuery)])
 			.then(([units, vessels]) => {
 				if (!cancelled) {
-					setLookups({ units, vessels });
+					setState({ status: "ready", lookups: { units, vessels } });
 				}
 			})
 			.catch(() => {
 				if (!cancelled) {
-					setLookups({ units: [], vessels: [] });
+					setState({ status: "failed", retry });
 				}
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [client]);
+	}, [client, round, retry]);
 
-	return lookups;
+	return state;
+}
+
+/** An ingredient's amount as written, the way the site shows it at 1x in the recipe's own pan. */
+function writtenText(ingredient: ScalingIngredient, units: ReadonlyArray<ScalingUnit>): string {
+	const unit = units.find(({ _id }) => _id === ingredient.unit?._ref);
+	const amount = unit?.noCount ? "" : (ingredient.amount ?? "").trim();
+	const unitText = unit && !unit.noUnit ? (unit.abbreviation ?? "") : "";
+	return [amount, unitText].filter((part) => part.length > 0).join(" ");
 }
 
 function lineText(line: ScaledLine | undefined): string {
@@ -64,7 +94,8 @@ type Choice = Readonly<{ key: string; label: string; offered: boolean }>;
 
 function ScalingPreview() {
 	const document = useFormValue([]) as ScalingRecipe | undefined;
-	const lookups = useLookups();
+	const lookupState = useLookups();
+	const lookups = lookupState.status === "ready" ? lookupState.lookups : undefined;
 	const [selected, setSelected] = useState<string>();
 
 	const model = useMemo(
@@ -99,6 +130,17 @@ function ScalingPreview() {
 
 	if (!document?.scaling?.enabled) {
 		return null;
+	}
+
+	if (lookupState.status === "failed") {
+		return (
+			<Card padding={3} radius={2} tone="caution" border>
+				<Flex align="center" gap={3} justify="space-between">
+					<Text size={1}>The preview couldn't load your units and pans.</Text>
+					<Button text="Try again" mode="ghost" fontSize={1} onClick={lookupState.retry} />
+				</Flex>
+			</Card>
+		);
 	}
 
 	if (!lookups) {
@@ -137,9 +179,9 @@ function ScalingPreview() {
 							</option>
 						))}
 				</Select>
-				{current?.serves && (
+				{(current?.isBase ? document.serves : current?.serves) && (
 					<Text size={1} muted>
-						Serves {current.serves}
+						Serves {current?.isBase ? document.serves : current?.serves}
 					</Text>
 				)}
 				<Stack gap={2}>
@@ -147,7 +189,8 @@ function ScalingPreview() {
 						<Flex key={ingredient._key} gap={3} justify="space-between">
 							<Text size={1}>{ingredient.name ?? "Unnamed ingredient"}</Text>
 							<Text size={1} muted>
-								{lineText(current?.lines[ingredient._key])}
+								{/* As on the site, the recipe as written shows each amount exactly as typed. */}
+								{current?.isBase ? writtenText(ingredient, lookups.units) : lineText(current?.lines[ingredient._key])}
 							</Text>
 						</Flex>
 					))}
