@@ -20,7 +20,7 @@
 	},
 	"dependencies": {
 		"@ryan-bakes/recipe-scaling": "workspace:*",
-		"@sanity/dashboard": "^7.0.1",
+		"@sanity/dashboard": "^7.0.2",
 		"@sanity/ui": "^4.4.16",
 		"@sanity/vision": "^7.1.0",
 		"react": "^19.3.1",
