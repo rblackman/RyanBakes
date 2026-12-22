@@ -204,13 +204,6 @@
       "skillPath": "skills/ui-screenshots/SKILL.md",
       "computedHash": "304f2712fc35eff6acf50d51d9a21ab56ecc4a0bbe3547a73f0baf10fb6e198a"
     },
-    "ui-taste": {
-      "source": "uizze.sh",
-      "sourceUrl": "https://uizze.sh/",
-      "sourceType": "well-known",
-      "computedHash": "85da37a788dc4b5b63411e5681403d930b1077604a20497739fa05c8d21f01fc",
-      "wellKnownDigest": "sha256:f26d607ceb3f3a6fa8c98f8dbcb2b1aeb0392de1953e826bb8893d9e49983bf9"
-    },
     "update-markdown-file-index": {
       "source": "github/awesome-copilot",
       "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
