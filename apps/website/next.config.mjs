@@ -14,6 +14,11 @@ const nextConfig = withVercelToolbar({
 	transpilePackages: ["@ryan-bakes/recipe-scaling"],
 	distDir: ".next",
 	outputFileTracingRoot: path.join(__dirname, "../../"),
+	experimental: {
+		// Request Insights panel in Next DevTools and `next experimental-request-insights` CLI.
+		// Only records under `next dev`; production builds ignore it.
+		requestInsights: true,
+	},
 	images: {
 		remotePatterns: [{ protocol: "https", hostname: "cdn.sanity.io" }],
 	},
