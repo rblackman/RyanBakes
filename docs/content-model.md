@@ -54,7 +54,8 @@ recipe eligible for Google's recipe results. The author is "Ryan Blackman" (`def
 `apps/website/shared/config/site-defaults.ts`), unless the recipe has an Original Recipe (`source`): then
 the page shows "Original recipe by <author>" linked to the original, and the structured data names that
 author and links the original as `isBasedOn`. "Hide from search engines" (`disallowRobots`) is separate:
-it adds a noindex, nofollow robots tag and leaves the recipe out of the sitemap.
+it adds a noindex, nofollow robots tag and leaves the recipe out of the sitemap. A tag page whose
+recipes all have it on is hidden the same way.
 
 Tags are plain strings on each recipe, not documents. `/tags` and `/tags/[slug]` are built from the
 distinct values across all recipes, so a tag exists only while a recipe uses it and matching is
