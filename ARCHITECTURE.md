@@ -114,7 +114,7 @@ text back to fields.
 | `/tags`                     | `tagsPage` intro and featured tags, then every distinct tag with its recipe count |
 | `/tags/[slug]`              | Recipes with that tag; prebuilt for every tag; 404 when no recipe uses it  |
 | `/about`                    | `aboutPage` singleton: title, optional photo and body; 404 until it is published |
-| `/sitemap.xml`              | `app/sitemap.ts`: home, `/recipe`, `/tags`, `/about` once published and not hidden from search engines, every recipe not hidden from search engines, every tag page |
+| `/sitemap.xml`              | `app/sitemap.ts`: home, `/recipe`, `/tags`, `/about` once published and not hidden from search engines, every recipe not hidden from search engines, every tag page with a recipe not hidden |
 | `/robots.txt`               | `app/robots.ts`: allow all but `/api/` and `/studio`, and link the sitemap |
 | `/studio`                   | Redirect to `NEXT_PUBLIC_SANITY_STUDIO_URL`                                |
 | `/api/revalidate`           | Sanity webhook target (below)                                              |
@@ -134,7 +134,8 @@ title; the site name in the navigation is a paragraph.
   `generateMetadata`: title, description, canonical URL on `NEXT_PUBLIC_BASE_URL`, Open Graph (site
   name, locale, type) and a Twitter card. Recipes use the type `article`, their sharing image and
   description (falling back to the main picture and description), and `noindex, nofollow` when
-  "Hide from search engines" is on.
+  "Hide from search engines" is on. A tag page gets `noindex, nofollow` when every recipe on it is
+  hidden that way.
 - **Title card.** A recipe with no sharing image and no picture shares a generated card instead:
   the title in EB Garamond on the enamel blue, the site name in the jade accent and the site's host
   ([example](./docs/images/title-card.png)). `app/recipe/[slug]/share-image/route.tsx` draws it with
