@@ -72,6 +72,12 @@ pnpm dev:cms       # http://localhost:3333
 pnpm dev:all       # both, in parallel
 ```
 
+The website's dev server has Next.js Request Insights turned on (`experimental.requestInsights` in
+`apps/website/next.config.mjs`). Open Next DevTools in the browser and pick **Request Insights** to
+see where a slow request spends its time (compile, Sanity fetch, render), or run
+`pnpm --filter website exec next experimental-request-insights list` while `pnpm dev:website` is
+running. It only records in development.
+
 ---
 
 ## Commands
