@@ -3,6 +3,7 @@ import Heading from "@components/ui/heading";
 import JsonLd from "@components/ui/json-ld";
 import formatRecipeCount from "@helpers/format-recipe-count";
 import formatTagName from "@helpers/format-tag-name";
+import allHiddenFromSearch from "@helpers/hidden-from-search";
 import buildPageMetadata from "@helpers/page-metadata";
 import resolveParams from "@helpers/resolve-params";
 import buildBreadcrumbJsonLd from "@helpers/structured-data/breadcrumbs";
@@ -27,7 +28,7 @@ export type Props = Readonly<{
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	// Next.js already decodes dynamic params.
 	const { slug: tag } = await resolveParams(params);
-	const site = await getSiteInfo();
+	const [site, recipes] = await Promise.all([getSiteInfo(), getRecipesByTag(tag)]);
 	const name = formatTagName(tag);
 
 	return buildPageMetadata({
@@ -36,6 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 		description: `${name} recipes from ${site.title}, with exact amounts and step-by-step instructions.`,
 		path: tagHref(tag),
 		keywords: [tag],
+		// Every recipe here is hidden from search engines, so the tag page is too.
+		noIndex: allHiddenFromSearch(recipes),
 	});
 }
 

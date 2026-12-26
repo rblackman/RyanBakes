@@ -7,8 +7,9 @@ import "server-only";
 
 /**
  * /sitemap.xml: the home page, the recipe and tag indexes, the About page once it is published and not
- * hidden from search engines, every recipe that isn't hidden, and every tag page. lastModified is the
- * newest update among the recipes a page lists (the About page's own last update for /about).
+ * hidden from search engines, every recipe that isn't hidden, and every tag page with at least one recipe
+ * that isn't hidden. lastModified is the newest update among the listed recipes a page shows (the About
+ * page's own last update for /about).
  * Regenerated when a recipe or the About page is published (the queries are tagged "recipe" and "aboutPage").
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -20,8 +21,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const listed = recipes.filter((recipe) => !recipe.hidden);
 	const latest = newest(listed.map((recipe) => recipe.updatedAt));
 
+	// A tag whose recipes are all hidden is hidden too (its page says noindex), so only listed recipes count.
 	const tagDates = new Map<string, string[]>();
-	for (const recipe of recipes) {
+	for (const recipe of listed) {
 		for (const tag of new Set(recipe.tags)) {
 			tagDates.set(tag, [...(tagDates.get(tag) ?? []), recipe.updatedAt]);
 		}
