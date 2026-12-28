@@ -20,14 +20,14 @@
 		"url": "https://github.com/rblackman/RyanBakes"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.11",
+		"@biomejs/biome": "2.6.12",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.7.0",
+		"lint-staged": "^17.7.1",
 		"tsx": "^4.23.16",
 		"typescript": "^7.1.2"
 	},
