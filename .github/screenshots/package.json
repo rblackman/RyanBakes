@@ -4,6 +4,6 @@
 	"type": "module",
 	"description": "Pins Playwright for .github/workflows/pr-screenshots.yml. Install with npm ci --ignore-scripts; it drives the Chrome already on the runner.",
 	"devDependencies": {
-		"playwright-core": "1.65.1"
+		"playwright-core": "1.66.1"
 	}
 }
